@@ -128,6 +128,72 @@ def rules_tests():
           == [0, 1, 2, 3])
 
 
+def v2_unit_tests():
+    # Chat: sanitize, cap length, keep last 20, reject empty / non-member.
+    room = make_room()
+    check("chat accepted", room.add_chat(0, "Good luck!") is None)
+    check("chat stored with seat and name",
+          room.chat[-1]["seat"] == 0 and room.chat[-1]["name"] == "Host"
+          and room.chat[-1]["text"] == "Good luck!")
+    check("chat emoji accepted", room.add_chat(1, "\U0001F600") is None)
+    check("empty chat rejected", room.add_chat(0, "   ") is not None)
+    check("chat from non-member seat rejected",
+          room.add_chat(9, "hi") is not None)
+    room.add_chat(0, "x" * 200)
+    check("chat text capped at 60 chars", len(room.chat[-1]["text"]) == 60)
+    for i in range(25):
+        room.add_chat(0, "msg %d" % i)
+    check("chat history keeps last 20", len(room.chat) == 20)
+    check("state exposes chat", len(room.state("host")["chat"]) == 20)
+
+    # Resign in a running game: seat becomes AI, last human wins.
+    room = make_room()  # Host + Guest humans, seats 2/3 AI
+    check("resign accepted", room.do_resign(1) is None)
+    check("resigned seat is AI-controlled",
+          room.players[1]["type"] == "ai" and room.players[1]["resigned"])
+    check("last remaining human wins on resign",
+          room.winner == 0 and room.phase == server.PHASE_FINISHED)
+    check("double resign rejected", room.do_resign(1) is not None)
+
+    # Rematch: host only, finished games only, humans kept, AI seats freed.
+    check("non-host rematch rejected", room.do_rematch(1) is not None)
+    check("host rematch accepted", room.do_rematch(0) is None)
+    state = room.state("host")
+    check("rematch returns to lobby",
+          not state["started"] and state["phase"] == "lobby"
+          and state["winner"] == -1)
+    check("rematch keeps host, frees resigned/AI seats",
+          state["players"][0]["type"] == "human"
+          and state["players"][1]["type"] == "empty"
+          and state["players"][2]["type"] == "empty"
+          and state["players"][3]["type"] == "empty")
+    check("rematch resets tokens",
+          all(v == -1 for row in state["tokens"] for v in row))
+    check("rematch before finish rejected", room.do_rematch(0) is not None)
+
+    # Resign in the lobby empties the seat and transfers host.
+    room = server.Room("LOB123")
+    room.players[0] = {"name": "Host", "type": "human", "playerId": "h",
+                       "resigned": False}
+    room.players[1] = {"name": "Guest", "type": "human", "playerId": "g",
+                       "resigned": False}
+    room.host_seat = 0
+    check("lobby resign accepted", room.do_resign(0) is None)
+    check("lobby resign empties seat and transfers host",
+          room.players[0]["type"] == "empty" and room.host_seat == 1)
+
+    # Sole human resigning against AI ends the game with an AI winner.
+    room = server.Room("SOLO12")
+    room.players[0] = {"name": "Host", "type": "human", "playerId": "h",
+                       "resigned": False}
+    room.start_game()
+    room.next_action_at = 0.0
+    room.tokens[2] = [56, 56, 40, 10]
+    check("sole human resign accepted", room.do_resign(0) is None)
+    check("leading AI declared winner", room.winner == 2
+          and room.phase == server.PHASE_FINISHED)
+
+
 # ------------------------------------------------------------------ HTTP
 
 BASE_URL = "http://127.0.0.1:18765"
@@ -234,6 +300,83 @@ def http_tests():
               state["version"] > 10 and len(state["log"]) > 0)
         moved = sum(1 for row in state["tokens"] for v in row if v != -1)
         check("tokens entered the board (%d out of base)" % moved, moved >= 1)
+
+        # ---- v2: private rooms, quick join, chat, resign, rematch ----
+        status, priv = http("POST", "/rooms",
+                            {"name": "Priv", "private": True})
+        check("create private room", status == 200
+              and priv["state"]["private"] is True)
+        priv_code = priv["code"]
+
+        status, quick1 = http("POST", "/rooms/quick", {"name": "QuickA"})
+        check("quick join does not enter private/started rooms",
+              status == 200 and quick1["seat"] == 0
+              and quick1["code"] != priv_code
+              and quick1["state"]["private"] is False)
+        q_code, q_host = quick1["code"], quick1["playerId"]
+
+        status, quick2 = http("POST", "/rooms/quick", {"name": "QuickB"})
+        check("second quick join lands in same public room",
+              status == 200 and quick2["code"] == q_code
+              and quick2["seat"] == 1 and quick2["quickJoined"] is True)
+        q_guest = quick2["playerId"]
+
+        # Chat over HTTP.
+        status, chatted = http("POST", "/rooms/%s/chat" % q_code,
+                               {"playerId": q_host, "text": "Good luck!"})
+        check("chat message accepted", status == 200
+              and chatted["state"]["chat"][-1]["text"] == "Good luck!"
+              and chatted["state"]["chat"][-1]["seat"] == 0)
+        status, _ = http("POST", "/rooms/%s/chat" % q_code,
+                         {"playerId": "intruder", "text": "hi"})
+        check("chat from non-member rejected", status == 403)
+        status, _ = http("POST", "/rooms/%s/chat" % q_code,
+                         {"playerId": q_guest, "text": "  "})
+        check("empty chat rejected over HTTP", status == 400)
+        status, chatted = http("POST", "/rooms/%s/chat" % q_code,
+                               {"playerId": q_guest, "text": "y" * 120})
+        check("long chat truncated to 60",
+              status == 200
+              and len(chatted["state"]["chat"][-1]["text"]) == 60)
+
+        # Rematch before the game finishes is rejected.
+        status, _ = http("POST", "/rooms/%s/start" % q_code,
+                         {"playerId": q_host})
+        check("quick room host starts", status == 200)
+        status, _ = http("POST", "/rooms/%s/rematch" % q_code,
+                         {"playerId": q_host})
+        check("rematch before finish rejected over HTTP", status == 400)
+
+        # Guest resigns -> host is last human and wins.
+        status, resigned = http("POST", "/rooms/%s/resign" % q_code,
+                                {"playerId": q_guest})
+        rstate = resigned["state"]
+        check("resign accepted over HTTP", status == 200
+              and rstate["players"][1]["type"] == "ai"
+              and rstate["players"][1]["resigned"] is True)
+        check("last human wins after resign",
+              rstate["winner"] == 0 and rstate["phase"] == "finished")
+
+        # Resigned player can no longer roll.
+        status, _ = http("POST", "/rooms/%s/roll" % q_code,
+                         {"playerId": q_guest})
+        check("resigned player cannot roll", status in (400, 403))
+
+        # Rematch: non-host rejected, host resets to lobby, can restart.
+        status, _ = http("POST", "/rooms/%s/rematch" % q_code,
+                         {"playerId": q_guest})
+        check("non-host rematch rejected over HTTP", status == 403)
+        status, rematched = http("POST", "/rooms/%s/rematch" % q_code,
+                                 {"playerId": q_host})
+        mstate = rematched["state"]
+        check("host rematch resets to lobby", status == 200
+              and not mstate["started"] and mstate["winner"] == -1
+              and mstate["players"][0]["type"] == "human"
+              and mstate["players"][1]["type"] == "empty")
+        status, restarted = http("POST", "/rooms/%s/start" % q_code,
+                                 {"playerId": q_host})
+        check("game restarts after rematch", status == 200
+              and restarted["state"]["started"])
     finally:
         proc.terminate()
         try:
@@ -244,5 +387,6 @@ def http_tests():
 
 if __name__ == "__main__":
     rules_tests()
+    v2_unit_tests()
     http_tests()
     print("\nALL %d CHECKS PASSED" % len(PASSED))

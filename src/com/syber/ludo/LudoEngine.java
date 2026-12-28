@@ -77,6 +77,8 @@ public class LudoEngine {
     }
 
     public final int[][] tokens = new int[4][4];
+    /** Seats taking part in this game (2P/3P games skip inactive seats). */
+    public final boolean[] active = {true, true, true, true};
     public int turn = RED;
     public int dice = 0;
     public int phase = PHASE_ROLL;
@@ -91,17 +93,47 @@ public class LudoEngine {
     }
 
     public void reset() {
+        resetGame(new boolean[]{true, true, true, true}, RED);
+    }
+
+    /**
+     * Starts a fresh game with a subset of seats, e.g. 2 players
+     * (Red vs Yellow) or 3 players. Turn rotation skips inactive seats.
+     * If firstTurn is inactive, the next active seat starts.
+     */
+    public void resetGame(boolean[] activeSeats, int firstTurn) {
         for (int p = 0; p < 4; p++) {
+            active[p] = activeSeats == null || activeSeats[p];
             for (int t = 0; t < 4; t++) {
                 tokens[p][t] = BASE;
             }
         }
-        turn = RED;
+        if (activeCount() == 0) {
+            for (int p = 0; p < 4; p++) active[p] = true;
+        }
+        turn = active[firstTurn] ? firstTurn : nextActiveSeat(firstTurn);
         dice = 0;
         phase = PHASE_ROLL;
         winner = -1;
         consecutiveSixes = 0;
-        lastMessage = "Red to roll";
+        lastMessage = PLAYER_NAMES[turn] + " to roll";
+    }
+
+    public int activeCount() {
+        int count = 0;
+        for (int p = 0; p < 4; p++) {
+            if (active[p]) count++;
+        }
+        return count;
+    }
+
+    /** Next active seat clockwise after the given seat. */
+    public int nextActiveSeat(int from) {
+        for (int i = 1; i <= 4; i++) {
+            int seat = (from + i) % 4;
+            if (active[seat]) return seat;
+        }
+        return from;
     }
 
     public static boolean isSafeCell(int absoluteCell) {
@@ -176,7 +208,7 @@ public class LudoEngine {
     public void passTurn() {
         if (phase != PHASE_PASS) return;
         consecutiveSixes = 0;
-        turn = (turn + 1) % 4;
+        turn = nextActiveSeat(turn);
         phase = PHASE_ROLL;
         lastMessage = PLAYER_NAMES[turn] + " to roll";
     }
@@ -236,7 +268,7 @@ public class LudoEngine {
 
         if (!result.extraTurn) {
             consecutiveSixes = 0;
-            turn = (turn + 1) % 4;
+            turn = nextActiveSeat(turn);
         }
         phase = PHASE_ROLL;
         return result;

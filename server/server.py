@@ -12,11 +12,15 @@ empty seats automatically.
 
 API (JSON):
     GET  /                              health check
-    POST /rooms            {name}       create room -> {code, playerId, seat, state}
-    POST /rooms/{code}/join   {name}    join room   -> {code, playerId, seat, state}
+    POST /rooms            {name, private}  create room -> {code, playerId, seat, state}
+    POST /rooms/quick      {name}       join a waiting public room, else create one
+    POST /rooms/{code}/join   {name}    join room by code -> {code, playerId, seat, state}
     POST /rooms/{code}/start  {playerId}  host starts; empty seats become AI
     POST /rooms/{code}/roll   {playerId}  roll dice for your seat
     POST /rooms/{code}/move   {playerId, token}
+    POST /rooms/{code}/chat   {playerId, text}  quick chat / emoji (max 60 chars)
+    POST /rooms/{code}/rematch {playerId} host resets a finished game to the lobby
+    POST /rooms/{code}/resign {playerId}  your seat becomes AI-controlled
     GET  /rooms/{code}?playerId=...     full game state (poll this)
 """
 
@@ -122,14 +126,18 @@ def choose_ai_move(tokens, player, dice, rng):
 # ---------------------------------------------------------------- rooms
 
 class Room:
-    def __init__(self, code):
+    def __init__(self, code, private=False):
         self.code = code
+        self.private = bool(private)
         self.lock = threading.RLock()
         self.created_at = time.time()
         self.updated_at = time.time()
-        # seat -> {"name": str, "type": "human"|"ai"|"empty", "playerId": str|None}
-        self.players = [{"name": "", "type": "empty", "playerId": None}
+        # seat -> {"name", "type": "human"|"ai"|"empty", "playerId", "resigned"}
+        self.players = [{"name": "", "type": "empty", "playerId": None,
+                         "resigned": False}
                         for _ in range(4)]
+        self.chat = []        # last 20 {id, seat, name, text, ts}
+        self.chat_seq = 0
         self.host_seat = 0
         self.started = False
         self.tokens = [[BASE] * 4 for _ in range(4)]
@@ -170,9 +178,11 @@ class Room:
     def state(self, player_id=None):
         return {
             "code": self.code,
+            "private": self.private,
             "started": self.started,
             "players": [{"name": p["name"], "seat": i, "type": p["type"],
-                         "color": PLAYER_NAMES[i]}
+                         "color": PLAYER_NAMES[i],
+                         "resigned": bool(p.get("resigned"))}
                         for i, p in enumerate(self.players)],
             "hostSeat": self.host_seat,
             "yourSeat": self.seat_of(player_id) if player_id else -1,
@@ -183,6 +193,7 @@ class Room:
             "movable": self.movable(),
             "winner": self.winner,
             "log": self.log[-12:],
+            "chat": [dict(m) for m in self.chat[-20:]],
             "version": self.version,
         }
 
@@ -194,7 +205,10 @@ class Room:
                     "name": "Computer " + PLAYER_NAMES[seat],
                     "type": "ai",
                     "playerId": None,
+                    "resigned": False,
                 }
+            else:
+                self.players[seat]["resigned"] = False
         self.started = True
         self.tokens = [[BASE] * 4 for _ in range(4)]
         self.turn = 0
@@ -328,6 +342,117 @@ class Room:
                     self.schedule_server_action()
                     self.touch()
 
+    # -- chat / rematch / resign (call with self.lock held) -----------
+    def add_chat(self, seat, text):
+        """Append a sanitized chat message. Returns error string or None."""
+        if seat < 0 or seat > 3:
+            return "You are not in this room"
+        cleaned = "".join(ch for ch in str(text or "")
+                          if ch == " " or ord(ch) >= 32)
+        cleaned = " ".join(cleaned.split())[:60].strip()
+        if not cleaned:
+            return "Message is empty"
+        self.chat_seq += 1
+        self.chat.append({
+            "id": self.chat_seq,
+            "seat": seat,
+            "name": self.display_name(seat),
+            "text": cleaned,
+            "ts": int(time.time() * 1000),
+        })
+        self.chat = self.chat[-20:]
+        self.touch()
+        return None
+
+    def leader_seat(self, exclude=-1):
+        """Seat closest to winning (finished tokens, then total progress)."""
+        best_seat = -1
+        best_score = -10 ** 9
+        for seat in range(4):
+            if seat == exclude:
+                continue
+            finished = sum(1 for v in self.tokens[seat] if v == FINISHED)
+            progress = sum(max(v, 0) for v in self.tokens[seat])
+            score = finished * 1000 + progress
+            if score > best_score:
+                best_score = score
+                best_seat = seat
+        return best_seat
+
+    def do_resign(self, seat):
+        """Resign a seat. In the lobby the seat empties and the host role
+        moves on; in a running game the seat becomes AI-controlled, and
+        if only one human remains that human wins immediately.
+        Returns error string or None."""
+        if seat < 0 or seat > 3:
+            return "You are not in this room"
+        player = self.players[seat]
+        if player["type"] != "human":
+            return "You have already resigned"
+        name = self.display_name(seat)
+
+        if not self.started:
+            self.players[seat] = {"name": "", "type": "empty",
+                                  "playerId": None, "resigned": False}
+            if seat == self.host_seat:
+                humans = [s for s in range(4)
+                          if self.players[s]["type"] == "human"]
+                self.host_seat = humans[0] if humans else 0
+            self.add_log("%s left the room." % name)
+            self.touch()
+            return None
+
+        if self.winner != -1:
+            return "The game is already finished"
+        player["type"] = "ai"
+        player["resigned"] = True
+        self.add_log("%s resigned - the computer takes over %s." %
+                     (name, PLAYER_NAMES[seat]))
+
+        humans = [s for s in range(4) if self.players[s]["type"] == "human"]
+        if len(humans) == 1:
+            self.winner = humans[0]
+            self.phase = PHASE_FINISHED
+            self.add_log("%s wins the game!" % self.display_name(self.winner))
+        elif not humans:
+            self.winner = self.leader_seat(exclude=seat)
+            self.phase = PHASE_FINISHED
+            self.add_log("%s wins the game!" % self.display_name(self.winner))
+        self.schedule_server_action()
+        self.touch()
+        return None
+
+    def do_rematch(self, seat):
+        """Host resets a finished game back to the lobby, keeping the
+        human players. AI-filled and resigned seats become empty again
+        (the host's own seat is restored if the host had resigned).
+        Returns error string or None."""
+        if seat != self.host_seat:
+            return "Only the host can start a rematch"
+        if self.winner == -1 or self.phase != PHASE_FINISHED:
+            return "The game is not finished yet"
+        for s in range(4):
+            player = self.players[s]
+            if s == self.host_seat and player["playerId"]:
+                player["type"] = "human"
+                player["resigned"] = False
+            elif player["type"] == "human" and not player.get("resigned"):
+                pass  # keep waiting human players
+            else:
+                self.players[s] = {"name": "", "type": "empty",
+                                   "playerId": None, "resigned": False}
+        self.started = False
+        self.tokens = [[BASE] * 4 for _ in range(4)]
+        self.turn = 0
+        self.dice = 0
+        self.phase = PHASE_LOBBY
+        self.winner = -1
+        self.consecutive_sixes = 0
+        self.next_action_at = 0.0
+        self.add_log("Rematch! Waiting in the lobby - host can start again.")
+        self.touch()
+        return None
+
 
 ROOMS = {}
 ROOMS_LOCK = threading.Lock()
@@ -370,7 +495,7 @@ def background_loop():
 # ---------------------------------------------------------------- HTTP
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = "SyberLudo/1.0"
+    server_version = "SyberLudo/2.0"
 
     def log_message(self, fmt, *args):
         pass  # keep logs quiet; uncomment next line for debugging
@@ -427,19 +552,24 @@ class Handler(BaseHTTPRequestHandler):
 
         if parts == ["rooms"]:
             name = str(data.get("name") or "Player").strip()[:20] or "Player"
+            private = bool(data.get("private"))
             with ROOMS_LOCK:
                 code = new_room_code()
-                room = Room(code)
+                room = Room(code, private=private)
                 ROOMS[code] = room
             player_id = uuid.uuid4().hex
             with room.lock:
                 room.players[0] = {"name": name, "type": "human",
-                                   "playerId": player_id}
+                                   "playerId": player_id, "resigned": False}
                 room.host_seat = 0
                 room.add_log("%s created the room." % name)
                 room.touch()
                 self.send_json(200, {"code": code, "playerId": player_id,
                                      "seat": 0, "state": room.state(player_id)})
+            return
+
+        if parts == ["rooms", "quick"]:
+            self.handle_quick_join(data)
             return
 
         if len(parts) == 3 and parts[0] == "rooms":
@@ -457,6 +587,12 @@ class Handler(BaseHTTPRequestHandler):
                     self.handle_roll(room, data)
                 elif action == "move":
                     self.handle_move(room, data)
+                elif action == "chat":
+                    self.handle_chat(room, data)
+                elif action == "rematch":
+                    self.handle_rematch(room, data)
+                elif action == "resign":
+                    self.handle_resign(room, data)
                 else:
                     self.send_json(404, {"error": "Unknown action"})
             return
@@ -473,7 +609,8 @@ class Handler(BaseHTTPRequestHandler):
             if room.players[seat]["type"] == "empty":
                 player_id = uuid.uuid4().hex
                 room.players[seat] = {"name": name, "type": "human",
-                                      "playerId": player_id}
+                                      "playerId": player_id,
+                                      "resigned": False}
                 room.add_log("%s joined as %s." % (name, PLAYER_NAMES[seat]))
                 room.touch()
                 self.send_json(200, {"code": room.code, "playerId": player_id,
@@ -505,6 +642,9 @@ class Handler(BaseHTTPRequestHandler):
         seat = self.require_seat(room, data)
         if seat < 0:
             return
+        if room.players[seat]["type"] != "human":
+            self.send_json(403, {"error": "You resigned from this game"})
+            return
         if seat != room.turn:
             self.send_json(400, {"error": "It is not your turn"})
             return
@@ -519,6 +659,9 @@ class Handler(BaseHTTPRequestHandler):
         seat = self.require_seat(room, data)
         if seat < 0:
             return
+        if room.players[seat]["type"] != "human":
+            self.send_json(403, {"error": "You resigned from this game"})
+            return
         if seat != room.turn:
             self.send_json(400, {"error": "It is not your turn"})
             return
@@ -528,6 +671,81 @@ class Handler(BaseHTTPRequestHandler):
             return
         self.send_json(200, {"ok": True,
                              "state": room.state(data.get("playerId"))})
+
+    def handle_chat(self, room, data):
+        seat = self.require_seat(room, data)
+        if seat < 0:
+            return
+        error = room.add_chat(seat, data.get("text"))
+        if error:
+            self.send_json(400, {"error": error})
+            return
+        self.send_json(200, {"ok": True,
+                             "state": room.state(data.get("playerId"))})
+
+    def handle_rematch(self, room, data):
+        seat = self.require_seat(room, data)
+        if seat < 0:
+            return
+        error = room.do_rematch(seat)
+        if error:
+            status = 403 if "host" in error else 400
+            self.send_json(status, {"error": error})
+            return
+        self.send_json(200, {"ok": True,
+                             "state": room.state(data.get("playerId"))})
+
+    def handle_resign(self, room, data):
+        seat = self.require_seat(room, data)
+        if seat < 0:
+            return
+        error = room.do_resign(seat)
+        if error:
+            self.send_json(400, {"error": error})
+            return
+        self.send_json(200, {"ok": True,
+                             "state": room.state(data.get("playerId"))})
+
+    def handle_quick_join(self, data):
+        """Join any waiting public room with a free seat, else create one."""
+        name = str(data.get("name") or "Player").strip()[:20] or "Player"
+        player_id = uuid.uuid4().hex
+        with ROOMS_LOCK:
+            candidates = sorted(
+                (r for r in ROOMS.values() if not r.private),
+                key=lambda r: r.created_at)
+            for room in candidates:
+                with room.lock:
+                    if room.started:
+                        continue
+                    free = [s for s in range(4)
+                            if room.players[s]["type"] == "empty"]
+                    if not free:
+                        continue
+                    seat = free[0]
+                    room.players[seat] = {"name": name, "type": "human",
+                                          "playerId": player_id,
+                                          "resigned": False}
+                    room.add_log("%s joined as %s." %
+                                 (name, PLAYER_NAMES[seat]))
+                    room.touch()
+                    self.send_json(200, {
+                        "code": room.code, "playerId": player_id,
+                        "seat": seat, "quickJoined": True,
+                        "state": room.state(player_id)})
+                    return
+            code = new_room_code()
+            room = Room(code, private=False)
+            ROOMS[code] = room
+            with room.lock:
+                room.players[0] = {"name": name, "type": "human",
+                                   "playerId": player_id, "resigned": False}
+                room.host_seat = 0
+                room.add_log("%s created the room." % name)
+                room.touch()
+                self.send_json(200, {
+                    "code": code, "playerId": player_id, "seat": 0,
+                    "quickJoined": False, "state": room.state(player_id)})
 
 
 def main():
