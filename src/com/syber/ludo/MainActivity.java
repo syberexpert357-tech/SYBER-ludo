@@ -743,6 +743,21 @@ public class MainActivity extends Activity {
 
     // ------------------------------------------------------------ rewards
 
+    private int currentWinner() {
+        return gameMode == MODE_ONLINE ? onlineWinner : engine.winner;
+    }
+
+    private boolean canHumanRoll() {
+        if (animatingToken || paused || currentWinner() != -1) return false;
+        if (gameMode == MODE_ONLINE) {
+            return onlineStarted && onlineTurn == yourSeat
+                    && "roll".equals(onlinePhase)
+                    && yourSeat >= 0
+                    && "human".equals(onlineTypes[yourSeat]);
+        }
+        return isHumanLocalTurn() && engine.phase == LudoEngine.PHASE_ROLL;
+    }
+
     private void checkWinnerRewards() {
         int winner = currentWinner();
         if (winner == -1 || rewardClaimed) return;
