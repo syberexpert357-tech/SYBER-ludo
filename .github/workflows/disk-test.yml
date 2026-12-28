@@ -1,0 +1,45 @@
+name: Disk Test
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/disk-test.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  disk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Disk before cleanup
+        run: |
+          echo "=== BEFORE ===" > report.txt
+          df -h / >> report.txt
+          nproc >> report.txt
+          free -h >> report.txt
+
+      - name: Free up disk space
+        uses: easimon/maximize-build-space@v10
+        with:
+          remove-dotnet: "true"
+          remove-android: "true"
+          remove-haskell: "true"
+          remove-codeql: "true"
+          remove-docker-images: "true"
+
+      - name: Disk after cleanup
+        run: |
+          echo "=== AFTER ===" >> report.txt
+          df -h / >> report.txt
+          cat report.txt
+
+      - name: Publish report
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "disk-test-${{ github.run_number }}" report.txt \
+            --repo ${{ github.repository }} \
+            --title "Disk test ${{ github.run_number }}" \
+            --notes "Runner disk before and after cleanup."
