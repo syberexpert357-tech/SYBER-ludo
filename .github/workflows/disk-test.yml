@@ -13,27 +13,32 @@ jobs:
   disk:
     runs-on: ubuntu-latest
     steps:
-      - name: Disk before cleanup
+      - name: Aggressive cleanup
         run: |
           echo "=== BEFORE ===" > /tmp/report.txt
-          df -h >> /tmp/report.txt
-          echo "Workspace:" >> /tmp/report.txt
-          df -h "$GITHUB_WORKSPACE" >> /tmp/report.txt
+          df -h / >> /tmp/report.txt
+          sudo rm -rf /opt/hostedtoolcache /usr/local/share/powershell \
+            /usr/share/swift /usr/local/lib/node_modules \
+            /opt/microsoft /usr/local/share/chromium \
+            /opt/google /usr/lib/jvm /usr/share/miniconda || true
+          echo "=== AFTER MANUAL CLEANUP ===" >> /tmp/report.txt
+          df -h / >> /tmp/report.txt
 
       - name: Free up disk space
         uses: easimon/maximize-build-space@v10
         with:
+          root-reserve-mb: 512
+          swap-size-mb: 1024
           remove-dotnet: "true"
           remove-android: "true"
           remove-haskell: "true"
           remove-codeql: "true"
           remove-docker-images: "true"
+          remove-large-packages: "true"
 
       - name: Disk after cleanup
         run: |
-          echo "=== AFTER ===" >> /tmp/report.txt
-          df -h >> /tmp/report.txt
-          echo "Workspace:" >> /tmp/report.txt
+          echo "=== FINAL WORKSPACE ===" >> /tmp/report.txt
           df -h "$GITHUB_WORKSPACE" >> /tmp/report.txt
           cat /tmp/report.txt
 
@@ -44,4 +49,4 @@ jobs:
           gh release create "disk-test-${{ github.run_number }}" /tmp/report.txt \
             --repo ${{ github.repository }} \
             --title "Disk test ${{ github.run_number }}" \
-            --notes "Runner disk before and after cleanup."
+            --notes "Aggressive cleanup disk report."
