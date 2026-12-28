@@ -502,7 +502,7 @@ func _build_home() -> void:
 		y += 112
 	make_button(s, "⚙ Settings", Vector2(90, y + 6), Vector2(260, 76), Color(0.30, 0.32, 0.45), func() -> void: open_settings(), 30)
 	make_button(s, "❓ How to Play", Vector2(370, y + 6), Vector2(260, 76), Color(0.30, 0.32, 0.45), func() -> void: show_screen("help"), 30)
-	make_label(s, "Godot Engine Edition • v3.0", Vector2(20, 1218), 24, Color(1, 1, 1, 0.65))
+	make_label(s, "Godot Engine Edition • v3.1", Vector2(20, 1218), 24, Color(1, 1, 1, 0.65))
 
 
 func _update_home() -> void:
