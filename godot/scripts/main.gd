@@ -122,6 +122,9 @@ var winner_title: Label
 var winner_subtitle: Label
 var winner_rematch_button: Button
 var toast_label: Label
+var coming_soon_overlay: Control
+var setup_name_edits: Array = []
+var custom_names := ["", "", "", ""]
 var capture_particles: CPUParticles2D
 var confetti_particles: CPUParticles2D
 var floaters: Array = []
@@ -145,6 +148,7 @@ var profile_seat := 0
 var display_tokens: Array = []
 var token_pos: Array = []
 var token_scale: Array = []
+var token_squash: Array = []
 var animating := false
 var paused_game := false
 var game_id := 0
@@ -179,13 +183,16 @@ func _ready() -> void:
 		var row: Array = []
 		var prow: Array = []
 		var srow: Array = []
+		var qrow: Array = []
 		for t in range(4):
 			row.append(-1)
 			prow.append(Vector2.ZERO)
 			srow.append(1.0)
+			qrow.append(Vector2.ONE)
 		display_tokens.append(row)
 		token_pos.append(prow)
 		token_scale.append(srow)
+		token_squash.append(qrow)
 	_load_sounds()
 	_make_floaters()
 	_build_screens()
@@ -422,8 +429,12 @@ func make_edit(parent: Control, text: String, pos: Vector2, size: Vector2, place
 	e.position = pos
 	e.size = size
 	e.add_theme_font_size_override("font_size", 30)
-	e.add_theme_stylebox_override("normal", style_box(Color(1, 1, 1, 0.92), 16))
-	e.add_theme_stylebox_override("focus", style_box(Color.WHITE, 16, theme()["accent"], 3))
+	var sb_n := style_box(Color(1, 1, 1, 0.92), 16)
+	sb_n.content_margin_left = 18
+	var sb_f := style_box(Color.WHITE, 16, theme()["accent"], 3)
+	sb_f.content_margin_left = 18
+	e.add_theme_stylebox_override("normal", sb_n)
+	e.add_theme_stylebox_override("focus", sb_f)
 	e.add_theme_color_override("font_color", Color(0.12, 0.12, 0.2))
 	parent.add_child(e)
 	return e
@@ -467,11 +478,38 @@ func toast(text: String) -> void:
 
 func _build_screens() -> void:
 	_build_home()
+	_build_coming_soon_overlay()
 	_build_setup()
 	_build_settings()
 	_build_help()
 	_build_lobby()
 	_build_game()
+
+
+func _build_coming_soon_overlay() -> void:
+	coming_soon_overlay = Control.new()
+	coming_soon_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	coming_soon_overlay.visible = false
+	coming_soon_overlay.z_index = 90
+	add_child(coming_soon_overlay)
+	var dim := ColorRect.new()
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dim.color = Color(0, 0, 0, 0.62)
+	coming_soon_overlay.add_child(dim)
+	make_panel(coming_soon_overlay, Vector2(80, 430), Vector2(560, 400), Color(0.16, 0.14, 0.34, 0.98), 30)
+	make_label(coming_soon_overlay, "🔒", Vector2(80, 455), 72, Color(1, 0.84, 0.3), HORIZONTAL_ALIGNMENT_CENTER, 560)
+	make_label(coming_soon_overlay, "Coming Soon", Vector2(80, 545), 52, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 560)
+	make_label(coming_soon_overlay, "Offline Mode Active\nVS Computer aur Local khelein!", Vector2(80, 615), 30, Color(1, 1, 1, 0.85), HORIZONTAL_ALIGNMENT_CENTER, 560)
+	make_button(coming_soon_overlay, "OK", Vector2(220, 720), Vector2(280, 80), Color(0.20, 0.78, 0.45), func() -> void: coming_soon_overlay.visible = false, 36)
+
+
+func show_coming_soon() -> void:
+	if coming_soon_overlay:
+		coming_soon_overlay.visible = true
+		coming_soon_overlay.modulate.a = 0.0
+		var tw := create_tween()
+		tw.tween_property(coming_soon_overlay, "modulate:a", 1.0, 0.22)
+	toast("Coming Soon — Offline Mode Active")
 
 
 func _build_home() -> void:
@@ -487,22 +525,23 @@ func _build_home() -> void:
 
 	make_label(s, "SYBER", Vector2(20, 140), 92, th["accent"])
 	make_label(s, "LUDO", Vector2(20, 238), 118, Color.WHITE)
-	make_label(s, "★  King Style Board Game  ★", Vector2(20, 372), 30, th["text"])
+	make_label(s, "★  King Style Board Game  ★", Vector2(20, 366), 30, th["text"])
+	make_label(s, "● OFFLINE MODE ACTIVE", Vector2(20, 404), 26, Color(0.45, 1.0, 0.6))
 
 	var y := 450.0
 	var modes := [
 		["🤖  VS Computer", Color(0.90, 0.30, 0.35), func() -> void: open_setup("computer")],
 		["👨‍👩‍👧  Local Multiplayer", Color(0.20, 0.65, 0.95), func() -> void: open_setup("local")],
-		["🌐  Online Multiplayer", Color(0.20, 0.78, 0.45), func() -> void: start_quick_join()],
-		["🔐  Private Room", Color(0.62, 0.35, 0.95), func() -> void: start_create_private()],
-		["🔑  Join Room", Color(0.95, 0.60, 0.15), func() -> void: show_screen("lobby_join")],
+		["🌐  Online Multiplayer  🔒", Color(0.35, 0.45, 0.42), func() -> void: show_coming_soon()],
+		["🔐  Private Room  🔒", Color(0.42, 0.38, 0.55), func() -> void: show_coming_soon()],
+		["🔑  Join Room  🔒", Color(0.55, 0.45, 0.32), func() -> void: show_coming_soon()],
 	]
 	for m in modes:
 		make_button(s, m[0], Vector2(90, y), Vector2(540, 92), m[1], m[2], 38)
 		y += 112
 	make_button(s, "⚙ Settings", Vector2(90, y + 6), Vector2(260, 76), Color(0.30, 0.32, 0.45), func() -> void: open_settings(), 30)
 	make_button(s, "❓ How to Play", Vector2(370, y + 6), Vector2(260, 76), Color(0.30, 0.32, 0.45), func() -> void: show_screen("help"), 30)
-	make_label(s, "Godot Engine Edition • v3.1", Vector2(20, 1218), 24, Color(1, 1, 1, 0.65))
+	make_label(s, "Godot Engine Edition • v3.2 • Offline", Vector2(20, 1218), 24, Color(1, 1, 1, 0.65))
 
 
 func _update_home() -> void:
@@ -520,15 +559,20 @@ func _build_setup() -> void:
 	for i in range(3):
 		var count := i + 2
 		var b := make_button(s, str(count), Vector2(150 + i * 150, 210), Vector2(120, 84), Color(0.35, 0.38, 0.55), func() -> void:
+			_harvest_setup_names()
 			player_count = count
 			_refresh_setup()
 		, 40)
 		setup_count_buttons.append(b)
 	for i in range(4):
 		var row := make_panel(s, Vector2(60, 340 + i * 130), Vector2(600, 110), th["panel"], 22)
-		var lbl := make_label(row, "", Vector2(30, 28), 36, Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT, 380)
+		var lbl := make_label(row, "", Vector2(26, 8), 30, Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT, 380)
+		var edit := make_edit(row, "", Vector2(26, 52), Vector2(360, 50), "Name (optional)")
+		edit.add_theme_font_size_override("font_size", 26)
+		edit.max_length = 14
+		setup_name_edits.append(edit)
 		var btn := make_button(row, "", Vector2(420, 18), Vector2(160, 74), Color(0.35, 0.38, 0.55), func() -> void: _setup_row_tapped(i), 28)
-		setup_rows.append({"panel": row, "label": lbl, "button": btn})
+		setup_rows.append({"panel": row, "label": lbl, "button": btn, "edit": edit})
 	make_button(s, "▶  Start Game", Vector2(110, 920), Vector2(500, 100), Color(0.20, 0.78, 0.45), func() -> void: start_local_game(), 42)
 	make_button(s, "← Back", Vector2(110, 1050), Vector2(500, 80), Color(0.30, 0.32, 0.45), func() -> void: show_screen("home"), 32)
 
@@ -555,6 +599,13 @@ func seats_for_setup() -> Array:
 	return [0, 1, 2, 3]
 
 
+func _harvest_setup_names() -> void:
+	if current_screen != "setup":
+		return
+	for i in range(mini(setup_name_edits.size(), 4)):
+		custom_names[i] = (setup_name_edits[i] as LineEdit).text.strip_edges()
+
+
 func _refresh_setup() -> void:
 	for i in range(3):
 		var b: Button = setup_count_buttons[i]
@@ -570,13 +621,17 @@ func _refresh_setup() -> void:
 			panel.visible = true
 			var seat: int = seats[i]
 			panel.add_theme_stylebox_override("panel", style_box(PLAYER_COLORS[seat].darkened(0.15), 22, Color(1, 1, 1, 0.5), 2))
+			var edit: LineEdit = row["edit"]
+			edit.text = custom_names[i]
 			if setup_mode == "computer":
-				lbl.text = ("👑 " + player_name) if i == 0 else ("🤖 Computer " + COLOR_NAMES[seat])
+				lbl.text = ("👑 You — " + COLOR_NAMES[seat]) if i == 0 else ("🤖 Computer " + COLOR_NAMES[seat])
+				edit.placeholder_text = player_name if i == 0 else "Bot name (optional)"
 				btn.text = COLOR_NAMES[seat]
 				btn.visible = i == 0
 			else:
 				var human: bool = local_seat_human[i]
-				lbl.text = ("👤 Player %d" % (i + 1)) if human else ("🤖 Computer " + COLOR_NAMES[seat])
+				lbl.text = ("👤 Player %d — " % (i + 1) + COLOR_NAMES[seat]) if human else ("🤖 Computer " + COLOR_NAMES[seat])
+				edit.placeholder_text = ("Player %d" % (i + 1)) if human else "Bot name (optional)"
 				btn.text = "Human" if human else "AI"
 				btn.visible = true
 		else:
@@ -584,6 +639,7 @@ func _refresh_setup() -> void:
 
 
 func _setup_row_tapped(i: int) -> void:
+	_harvest_setup_names()
 	if setup_mode == "computer":
 		if i == 0:
 			human_color = (human_color + 1) % 4
@@ -670,6 +726,7 @@ func _rebuild_all() -> void:
 	chip_labels.clear()
 	bubble_labels.clear()
 	setup_rows.clear()
+	setup_name_edits.clear()
 	setup_count_buttons.clear()
 	settings_toggles.clear()
 	_build_screens()
@@ -697,9 +754,9 @@ func _build_help() -> void:
 
 👑 First to bring all 4 tokens home wins!
 
-🌐 Online: create a private room and share
-     the code, or quick-join a public room.
-     Empty seats are played by computer."""
+🌐 Online modes: Coming Soon.
+     Abhi Offline Mode Active hai —
+     VS Computer aur Local khelein."""
 	var l := make_label(s, rules, Vector2(60, 160), 32, th["text"], HORIZONTAL_ALIGNMENT_LEFT, 620)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	make_button(s, "← Back", Vector2(110, 1080), Vector2(500, 84), Color(0.30, 0.32, 0.45), func() -> void: show_screen("home"), 32)
@@ -782,10 +839,10 @@ func _build_game() -> void:
 	message_label = make_label(s, "", Vector2(20, 892), 34, th["text"])
 	dice_view = DiceView.new()
 	dice_view.game = self
-	dice_view.position = Vector2(70, 960)
+	dice_view.position = Vector2(40, 955)
 	dice_view.size = Vector2(150, 150)
 	s.add_child(dice_view)
-	roll_button = make_button(s, "🎲 ROLL", Vector2(260, 975), Vector2(390, 120), Color(0.90, 0.30, 0.35), func() -> void: on_dice_tapped(), 46)
+	roll_button = make_button(s, "🎲 ROLL", Vector2(225, 970), Vector2(270, 120), Color(0.90, 0.30, 0.35), func() -> void: on_dice_tapped(), 46)
 	make_label(s, "Tap dice to roll • tap glowing token to move", Vector2(20, 1150), 25, Color(1, 1, 1, 0.7))
 
 	_build_pause_overlay(s)
@@ -916,23 +973,36 @@ func grid_to_px(gx: float, gy: float) -> Vector2:
 	return Vector2(gx * CELL, gy * CELL)
 
 
+func _stack_info(player: int, token: int, progress: int) -> Array:
+	# [index, count] of tokens sharing this tile (track, home column, centre).
+	var index := 0
+	var count := 0
+	for p in range(4):
+		for t in range(4):
+			var other: int = display_tokens[p][t]
+			var same := false
+			if progress >= 0 and progress <= 50 and other >= 0 and other <= 50:
+				same = LudoRules.absolute_cell(p, other) == LudoRules.absolute_cell(player, progress)
+			elif progress >= 51 and other == progress and p == player:
+				same = true
+			if same:
+				if p == player and t == token:
+					index = count
+				count += 1
+	return [index, maxi(count, 1)]
+
+
 func token_px(player: int, token: int, progress: int) -> Vector2:
 	var g: Vector2 = LudoRules.token_position(player, token, progress)
 	var pos := grid_to_px(g.x, g.y)
-	# Fan out stacked tokens on the same cell.
 	if progress >= 0 and progress < 56:
-		var stack_index := 0
-		var stack_count := 0
-		for p in range(4):
-			for t in range(4):
-				if display_tokens[p][t] == progress and progress <= 50 \
-						and LudoRules.absolute_cell(p, progress) == LudoRules.absolute_cell(player, progress):
-					if p == player and t == token:
-						stack_index = stack_count
-					stack_count += 1
-		if stack_count > 1:
-			var angle := TAU * float(stack_index) / float(stack_count)
-			pos += Vector2(cos(angle), sin(angle)) * CELL * 0.20
+		var info := _stack_info(player, token, progress)
+		var count: int = info[1]
+		if count == 2:
+			pos += Vector2(-0.20, 0.02) * CELL if info[0] == 0 else Vector2(0.20, 0.02) * CELL
+		elif count >= 3:
+			var offsets := [Vector2(-0.20, -0.16), Vector2(0.20, -0.16), Vector2(-0.20, 0.20), Vector2(0.20, 0.20)]
+			pos += offsets[mini(info[0], 3)] * CELL
 	return pos
 
 
@@ -941,6 +1011,7 @@ func snap_tokens() -> void:
 		for t in range(4):
 			token_pos[p][t] = token_px(p, t, display_tokens[p][t])
 			token_scale[p][t] = 1.0
+			token_squash[p][t] = Vector2.ONE
 	if board:
 		board.queue_redraw()
 
@@ -955,12 +1026,15 @@ func draw_board(b: Control) -> void:
 	for i in range(4):
 		var o: Vector2 = base_xy[i] * CELL
 		b.draw_rect(Rect2(o, Vector2(CELL * 6, CELL * 6)), PLAYER_COLORS[i])
-		b.draw_rect(Rect2(o + Vector2(CELL, CELL), Vector2(CELL * 4, CELL * 4)), th["cell"])
+		b.draw_rect(Rect2(o, Vector2(CELL * 6, CELL * 6)), PLAYER_COLORS[i].darkened(0.35), false, 3.0)
+		b.draw_style_box(style_box(th["cell"], 26, PLAYER_COLORS[i].darkened(0.2), 3), Rect2(o + Vector2(CELL * 0.85, CELL * 0.85), Vector2(CELL * 4.3, CELL * 4.3)))
 		for t in range(4):
 			var bp: Array = LudoRules.BASE_POSITIONS[i][t]
 			var c := grid_to_px(bp[0], bp[1])
-			b.draw_circle(c, CELL * 0.44, PLAYER_COLORS[i].lightened(0.25))
-			b.draw_arc(c, CELL * 0.44, 0, TAU, 32, Color(1, 1, 1, 0.8), 3.0)
+			b.draw_circle(c + Vector2(0, 3), CELL * 0.46, Color(0, 0, 0, 0.18))
+			b.draw_circle(c, CELL * 0.46, Color.WHITE)
+			b.draw_arc(c, CELL * 0.46, 0, TAU, 40, PLAYER_COLORS[i], 5.0)
+			b.draw_circle(c, CELL * 0.30, PLAYER_COLORS[i].lightened(0.45))
 	# Track cells
 	for i in range(52):
 		var cell: Array = LudoRules.TRACK[i]
@@ -973,12 +1047,21 @@ func draw_board(b: Control) -> void:
 		b.draw_rect(rect, th["line"], false, 1.5)
 		if LudoRules.SAFE_CELLS.has(i):
 			_draw_star(b, rect.get_center(), CELL * 0.30, Color(0.95, 0.70, 0.10))
-	# Home columns
+	# Home columns with arrows pointing to the centre
+	var arrow_dirs := [Vector2.RIGHT, Vector2.DOWN, Vector2.LEFT, Vector2.UP]
 	for p in range(4):
 		for cell in LudoRules.HOME_COLUMNS[p]:
 			var rect := Rect2(cell[0] * CELL, cell[1] * CELL, CELL, CELL)
 			b.draw_rect(rect, PLAYER_COLORS[p].lightened(0.08))
 			b.draw_rect(rect, th["line"], false, 1.5)
+			var ac := rect.get_center()
+			var dir: Vector2 = arrow_dirs[p]
+			var side := Vector2(-dir.y, dir.x)
+			b.draw_colored_polygon(PackedVector2Array([
+				ac + dir * CELL * 0.30,
+				ac - dir * CELL * 0.18 + side * CELL * 0.20,
+				ac - dir * CELL * 0.18 - side * CELL * 0.20,
+			]), Color(1, 1, 1, 0.75))
 	# Centre triangles
 	var c0 := grid_to_px(6, 6)
 	var c1 := grid_to_px(9, 9)
@@ -988,24 +1071,86 @@ func draw_board(b: Control) -> void:
 	b.draw_colored_polygon(PackedVector2Array([Vector2(c1.x, c0.y), c1, mid]), PLAYER_COLORS[2])
 	b.draw_colored_polygon(PackedVector2Array([Vector2(c0.x, c1.y), c1, mid]), PLAYER_COLORS[3])
 	b.draw_rect(Rect2(c0, c1 - c0), th["line"], false, 2.0)
-	# Tokens
+	b.draw_circle(mid + Vector2(0, 3), CELL * 0.52, Color(0, 0, 0, 0.25))
+	b.draw_circle(mid, CELL * 0.52, Color.WHITE)
+	b.draw_arc(mid, CELL * 0.52, 0, TAU, 48, Color(0.95, 0.70, 0.10), 4.0)
+	_draw_star(b, mid, CELL * 0.34, Color(0.95, 0.70, 0.10))
+	# Tokens (glossy pawns; movable drawn last, on top)
 	var movable := current_movable()
 	var turn_seat := current_turn()
-	var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 180.0)
+	var now := Time.get_ticks_msec() / 1000.0
+	var order: Array = []
 	for p in range(4):
 		if mode != "online" and not seat_active[p]:
 			continue
 		for t in range(4):
-			var pos: Vector2 = token_pos[p][t]
 			var is_movable: bool = p == turn_seat and movable.has(t) and can_human_move()
-			var r := CELL * 0.36 * float(token_scale[p][t])
-			if is_movable:
-				b.draw_circle(pos, r + 6.0 + pulse * 5.0, Color(1, 0.9, 0.25, 0.55))
-			b.draw_circle(pos + Vector2(2, 3), r, Color(0, 0, 0, 0.35))
-			b.draw_circle(pos, r, PLAYER_COLORS[p])
-			b.draw_arc(pos, r, 0, TAU, 40, Color.WHITE, 4.0)
-			b.draw_circle(pos, r * 0.55, PLAYER_COLORS[p].lightened(0.35))
-			b.draw_circle(pos + Vector2(-r * 0.3, -r * 0.35), r * 0.22, Color(1, 1, 1, 0.85))
+			order.append([1 if is_movable else 0, p, t])
+	order.sort_custom(func(a: Array, c: Array) -> bool: return a[0] < c[0])
+	for entry in order:
+		var p: int = entry[1]
+		var t: int = entry[2]
+		var count: int = _stack_info(p, t, display_tokens[p][t])[1] if display_tokens[p][t] >= 0 else 1
+		var stack_scale := 1.0
+		if count == 2:
+			stack_scale = 0.80
+		elif count >= 3:
+			stack_scale = 0.66
+		_draw_token(b, token_pos[p][t], p, stack_scale * float(token_scale[p][t]), token_squash[p][t], entry[0] == 1, now)
+
+
+func _ellipse(b: Control, center: Vector2, radii: Vector2, color: Color) -> void:
+	b.draw_set_transform(center, 0.0, Vector2(1.0, radii.y / maxf(radii.x, 0.01)))
+	b.draw_circle(Vector2.ZERO, radii.x, color)
+	b.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+func _draw_token(b: Control, pos: Vector2, player: int, sc: float, squash: Vector2, movable: bool, now: float) -> void:
+	var col: Color = PLAYER_COLORS[player]
+	var dark := col.darkened(0.45)
+	var u := CELL * sc
+	var bounce := 0.0
+	if movable:
+		bounce = absf(sin(now * 6.0)) * CELL * 0.14
+		# Rotating dashed golden ring under the pawn.
+		var ring_c := pos + Vector2(0, u * 0.40)
+		var pulse := 0.5 + 0.5 * sin(now * 7.0)
+		_ellipse(b, ring_c, Vector2(u * (0.52 + pulse * 0.08), u * 0.20), Color(1, 0.85, 0.2, 0.30))
+		for k in range(8):
+			var a0 := now * 2.6 + k * TAU / 8.0
+			var pts := PackedVector2Array()
+			for j in range(5):
+				var a := a0 + j * 0.09
+				pts.append(ring_c + Vector2(cos(a) * u * 0.54, sin(a) * u * 0.21))
+			b.draw_polyline(pts, Color(1, 0.82, 0.15), 4.5)
+	var c := pos + Vector2(0, -bounce)
+	# Soft elliptical drop shadow (stays on the tile while pawn bounces).
+	_ellipse(b, pos + Vector2(2, u * 0.42), Vector2(u * 0.40, u * 0.15), Color(0, 0, 0, 0.32))
+	# Pawn body: teardrop silhouette, dark rim pass then colour pass.
+	var profile := [
+		Vector2(0.00, -0.54), Vector2(0.17, -0.50), Vector2(0.25, -0.38),
+		Vector2(0.24, -0.24), Vector2(0.17, -0.12), Vector2(0.24, 0.06),
+		Vector2(0.34, 0.26), Vector2(0.37, 0.38), Vector2(0.30, 0.46),
+		Vector2(-0.30, 0.46), Vector2(-0.37, 0.38), Vector2(-0.34, 0.26),
+		Vector2(-0.24, 0.06), Vector2(-0.17, -0.12), Vector2(-0.24, -0.24),
+		Vector2(-0.25, -0.38), Vector2(-0.17, -0.50),
+	]
+	for pass_i in range(2):
+		var grow := 1.10 if pass_i == 0 else 1.0
+		var pts := PackedVector2Array()
+		for v in profile:
+			pts.append(c + Vector2(v.x * u * grow * squash.x, v.y * u * grow * squash.y + (2.0 if pass_i == 0 else 0.0)))
+		b.draw_colored_polygon(pts, dark if pass_i == 0 else col)
+	# Base disc + white collar ring.
+	_ellipse(b, c + Vector2(0, u * 0.42 * squash.y), Vector2(u * 0.37 * squash.x, u * 0.13), dark)
+	_ellipse(b, c + Vector2(0, u * 0.38 * squash.y), Vector2(u * 0.35 * squash.x, u * 0.12), col.lightened(0.18))
+	_ellipse(b, c + Vector2(0, u * 0.02 * squash.y), Vector2(u * 0.215 * squash.x, u * 0.075), Color.WHITE)
+	_ellipse(b, c + Vector2(0, u * 0.02 * squash.y), Vector2(u * 0.16 * squash.x, u * 0.052), col.lightened(0.10))
+	# Glossy shading: side shade, specular highlight on head, rim light.
+	_ellipse(b, c + Vector2(u * 0.13, u * 0.16), Vector2(u * 0.15, u * 0.24), Color(0, 0, 0, 0.14))
+	_ellipse(b, c + Vector2(-u * 0.10, -u * 0.40), Vector2(u * 0.105, u * 0.065), Color(1, 1, 1, 0.90))
+	b.draw_circle(c + Vector2(-u * 0.13, -u * 0.44), u * 0.035, Color.WHITE)
+	_ellipse(b, c + Vector2(-u * 0.20, u * 0.22), Vector2(u * 0.06, u * 0.16), Color(1, 1, 1, 0.28))
 
 
 func _draw_star(b: Control, center: Vector2, radius: float, color: Color) -> void:
@@ -1018,10 +1163,20 @@ func _draw_star(b: Control, center: Vector2, radius: float, color: Color) -> voi
 
 
 func draw_dice(d: Control, value: int) -> void:
-	var rect := Rect2(Vector2.ZERO, d.size)
-	d.draw_rect(Rect2(Vector2(4, 6), d.size), Color(0, 0, 0, 0.35))
-	var sb := style_box(Color.WHITE, 28, Color(0.25, 0.25, 0.35), 4)
-	d.draw_style_box(sb, rect)
+	var w := d.size.x
+	var depth := w * 0.10
+	var face := Rect2(Vector2.ZERO, Vector2(w - depth, w - depth))
+	# Drop shadow + side faces for a 3D cube look.
+	d.draw_rect(Rect2(Vector2(6, 10), d.size - Vector2(4, 4)), Color(0, 0, 0, 0.30))
+	d.draw_colored_polygon(PackedVector2Array([
+		Vector2(face.size.x, depth * 0.4), Vector2(w, 0), Vector2(w, w - depth), Vector2(face.size.x, face.size.y),
+	]), Color(0.72, 0.74, 0.82))
+	d.draw_colored_polygon(PackedVector2Array([
+		Vector2(0, face.size.y), Vector2(face.size.x, face.size.y), Vector2(w, w), Vector2(depth, w),
+	]), Color(0.58, 0.60, 0.70))
+	# Top face with glossy gradient bands.
+	d.draw_style_box(style_box(Color.WHITE, 26, Color(0.25, 0.25, 0.35), 4), face)
+	d.draw_rect(Rect2(Vector2(8, 6), Vector2(face.size.x - 16, face.size.y * 0.38)), Color(1, 1, 1, 0.55))
 	var pip_positions := {
 		1: [Vector2(0.5, 0.5)],
 		2: [Vector2(0.28, 0.28), Vector2(0.72, 0.72)],
@@ -1030,9 +1185,14 @@ func draw_dice(d: Control, value: int) -> void:
 		5: [Vector2(0.25, 0.25), Vector2(0.75, 0.25), Vector2(0.5, 0.5), Vector2(0.25, 0.75), Vector2(0.75, 0.75)],
 		6: [Vector2(0.28, 0.22), Vector2(0.72, 0.22), Vector2(0.28, 0.5), Vector2(0.72, 0.5), Vector2(0.28, 0.78), Vector2(0.72, 0.78)],
 	}
-	var pip_color := Color(0.85, 0.16, 0.22) if value == 1 else Color(0.15, 0.15, 0.25)
+	var pip_color := Color(0.88, 0.14, 0.20) if value == 1 else Color(0.13, 0.13, 0.24)
+	var pr := face.size.x * (0.13 if value == 1 else 0.095)
 	for pp in pip_positions.get(value, []):
-		d.draw_circle(pp * d.size, d.size.x * 0.095, pip_color)
+		var pc: Vector2 = pp * face.size
+		d.draw_circle(pc + Vector2(2, 3), pr, Color(0, 0, 0, 0.25))
+		d.draw_circle(pc, pr, pip_color)
+		d.draw_circle(pc + Vector2(-pr * 0.35, -pr * 0.35), pr * 0.32, Color(1, 1, 1, 0.75))
+
 
 # --------------------------------------------------------------- game common
 
@@ -1078,6 +1238,7 @@ func can_human_roll() -> bool:
 
 func update_chips() -> void:
 	var turn_seat := current_turn()
+	_place_dice_for_turn(turn_seat)
 	for i in range(4):
 		var chip: Panel = chips[i]
 		var lbl: Label = chip_labels[i]
@@ -1097,6 +1258,16 @@ func update_chips() -> void:
 		chip.add_theme_stylebox_override("panel", style_box(col, 18, Color(1, 0.9, 0.3) if i == turn_seat else Color(1, 1, 1, 0.35), 4 if i == turn_seat else 2))
 		chip.scale = Vector2(1.06, 1.06) if i == turn_seat else Vector2.ONE
 		chip.pivot_offset = chip.size / 2.0
+
+
+func _place_dice_for_turn(seat: int) -> void:
+	if dice_view == null or animating:
+		return
+	# Dice sits in the active player's corner (left seats 0/3, right seats 1/2).
+	var target := Vector2(40, 955) if seat in [0, 3] else Vector2(530, 955)
+	if dice_view.position.distance_to(target) > 4.0:
+		var tw := create_tween()
+		tw.tween_property(dice_view, "position", target, 0.35).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 
 
 func set_message(text: String) -> void:
@@ -1132,45 +1303,56 @@ func _on_turn_timeout() -> void:
 func animate_dice(final_value: int) -> void:
 	play_sound("dice")
 	dice_view.pivot_offset = dice_view.size / 2.0
+	var home_pos := dice_view.position
 	var tw := create_tween()
 	tw.set_parallel(true)
-	tw.tween_property(dice_view, "rotation", TAU, 0.45).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	tw.tween_property(dice_view, "scale", Vector2(1.18, 1.18), 0.2)
-	tw.chain().tween_property(dice_view, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	for i in range(7):
+	tw.tween_property(dice_view, "rotation", TAU, 0.5).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tw.tween_property(dice_view, "scale", Vector2(1.22, 1.22), 0.22)
+	tw.tween_property(dice_view, "position:y", home_pos.y - 46.0, 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.chain().set_parallel(true)
+	tw.tween_property(dice_view, "scale", Vector2.ONE, 0.28).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(dice_view, "position:y", home_pos.y, 0.28).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
+	for i in range(8):
 		dice_view.value = rng.randi_range(1, 6)
 		dice_view.queue_redraw()
 		await get_tree().create_timer(0.06).timeout
 	dice_view.value = final_value
 	dice_view.rotation = 0
+	dice_view.position = home_pos
 	dice_view.queue_redraw()
 	await get_tree().create_timer(0.72).timeout
+
+
+func _hop_once(player: int, token: int, target: Vector2, duration: float) -> void:
+	var start: Vector2 = token_pos[player][token]
+	play_sound("hop")
+	var tw := create_tween()
+	tw.tween_method(func(t: float) -> void:
+		token_pos[player][token] = start.lerp(target, t) + Vector2(0, -sin(t * PI) * CELL * 0.55)
+		token_scale[player][token] = 1.0 + sin(t * PI) * 0.30
+	, 0.0, 1.0, duration)
+	await tw.finished
+	token_pos[player][token] = target
+	token_scale[player][token] = 1.0
+	# Squash-and-stretch landing.
+	var sq := create_tween()
+	sq.tween_method(func(v: Vector2) -> void: token_squash[player][token] = v, Vector2.ONE, Vector2(1.28, 0.72), 0.07)
+	sq.tween_method(func(v: Vector2) -> void: token_squash[player][token] = v, Vector2(1.28, 0.72), Vector2(0.92, 1.12), 0.09)
+	sq.tween_method(func(v: Vector2) -> void: token_squash[player][token] = v, Vector2(0.92, 1.12), Vector2.ONE, 0.09)
+	await sq.finished
 
 
 func animate_token_steps(player: int, token: int, from_progress: int, to_progress: int) -> void:
 	animating = true
 	if from_progress == -1:
-		var target := token_px(player, token, to_progress)
-		var tw := create_tween()
-		tw.set_parallel(true)
-		tw.tween_method(func(v: Vector2) -> void: token_pos[player][token] = v, token_pos[player][token], target, 0.32)
-		tw.tween_method(func(v: float) -> void: token_scale[player][token] = v, 1.0, 1.45, 0.16)
-		tw.chain().tween_method(func(v: float) -> void: token_scale[player][token] = v, 1.45, 1.0, 0.16)
-		play_sound("hop")
-		await get_tree().create_timer(0.34).timeout
+		display_tokens[player][token] = to_progress
+		await _hop_once(player, token, token_px(player, token, to_progress), 0.34)
 	else:
 		var step := from_progress
 		while step < to_progress:
 			step += 1
 			display_tokens[player][token] = step
-			var target := token_px(player, token, step)
-			var tw := create_tween()
-			tw.set_parallel(true)
-			tw.tween_method(func(v: Vector2) -> void: token_pos[player][token] = v, token_pos[player][token], target, 0.17)
-			tw.tween_method(func(v: float) -> void: token_scale[player][token] = v, 1.0, 1.35, 0.085)
-			tw.chain().tween_method(func(v: float) -> void: token_scale[player][token] = v, 1.35, 1.0, 0.085)
-			play_sound("hop")
-			await get_tree().create_timer(0.19).timeout
+			await _hop_once(player, token, token_px(player, token, step), 0.19)
 	display_tokens[player][token] = to_progress
 	snap_tokens()
 	animating = false
@@ -1179,6 +1361,7 @@ func animate_token_steps(player: int, token: int, from_progress: int, to_progres
 # ---------------------------------------------------------------- local game
 
 func start_local_game() -> void:
+	_harvest_setup_names()
 	mode = setup_mode
 	var seats := seats_for_setup()
 	seat_active = [false, false, false, false]
@@ -1188,12 +1371,13 @@ func start_local_game() -> void:
 	for i in range(seats.size()):
 		var seat: int = seats[i]
 		seat_active[seat] = true
+		var entered: String = custom_names[i]
 		if setup_mode == "computer":
 			seat_ai[seat] = i != 0
-			seat_names[seat] = player_name if i == 0 else "Computer " + COLOR_NAMES[seat]
+			seat_names[seat] = entered if entered != "" else (player_name if i == 0 else "Computer " + COLOR_NAMES[seat])
 		else:
 			seat_ai[seat] = not local_seat_human[i]
-			seat_names[seat] = ("Player %d" % (i + 1)) if local_seat_human[i] else "Computer " + COLOR_NAMES[seat]
+			seat_names[seat] = entered if entered != "" else (("Player %d" % (i + 1)) if local_seat_human[i] else "Computer " + COLOR_NAMES[seat])
 	engine.reset_game(seat_active, profile_seat)
 	game_id += 1
 	reward_claimed = false
@@ -1253,7 +1437,7 @@ func on_board_tapped(pos: Vector2) -> void:
 		return
 	var turn_seat := current_turn()
 	var best := -1
-	var best_dist := 52.0
+	var best_dist := 58.0
 	for t in current_movable():
 		var dist: float = pos.distance_to(token_pos[turn_seat][t])
 		if dist < best_dist:
@@ -1504,6 +1688,8 @@ func _on_http_completed(result: int, response_code: int, _headers: PackedStringA
 
 
 func start_create_private() -> void:
+	show_coming_soon()
+	return
 	mode = "online"
 	toast("Room ban raha hai...")
 	http_request_json("POST", "/rooms", {"name": player_name, "private": true}, func(ok: bool, data: Dictionary) -> void:
@@ -1515,6 +1701,8 @@ func start_create_private() -> void:
 
 
 func start_quick_join() -> void:
+	show_coming_soon()
+	return
 	mode = "online"
 	toast("Online match dhoondh rahe hain...")
 	http_request_json("POST", "/rooms/quick", {"name": player_name}, func(ok: bool, data: Dictionary) -> void:
@@ -1526,6 +1714,8 @@ func start_quick_join() -> void:
 
 
 func start_join_room(code: String) -> void:
+	show_coming_soon()
+	return
 	mode = "online"
 	http_request_json("POST", "/rooms/" + code + "/join", {"name": player_name}, func(ok: bool, data: Dictionary) -> void:
 		if ok:

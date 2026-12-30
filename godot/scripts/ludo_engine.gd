@@ -275,7 +275,7 @@ func choose_ai_move(player: int, dice_value: int) -> int:
 	var best_token: int = moves[0]
 	var best_score := -1e9
 	for token in moves:
-		var score := _score_move(player, token, dice_value) + _rng.randf() * 4.0
+		var score := _score_move(player, token, dice_value) + _rng.randf() * 3.0
 		if score > best_score:
 			best_score = score
 			best_token = token
@@ -285,19 +285,19 @@ func choose_ai_move(player: int, dice_value: int) -> int:
 func _score_move(player: int, token: int, dice_value: int) -> float:
 	var from_progress: int = tokens[player][token]
 	var to := 0 if from_progress == BASE else from_progress + dice_value
-	var score := float(to)
+	var score := float(to) * 0.5
 
 	if from_progress == BASE:
-		score += 55.0
+		score += 70.0  # exit home
 	if to == FINISHED:
-		score += 90.0
+		score += 110.0  # finish token
 	if to >= 51 and from_progress < 51 and from_progress != BASE:
-		score += 25.0
+		score += 40.0  # enter home column
 
 	var to_cell := absolute_cell(player, to)
 	if to_cell >= 0:
 		if is_safe_cell(to_cell):
-			score += 35.0
+			score += 90.0  # land on safe star
 		else:
 			var victims := 0
 			for p in range(4):
@@ -307,13 +307,13 @@ func _score_move(player: int, token: int, dice_value: int) -> float:
 					if absolute_cell(p, tokens[p][t]) == to_cell:
 						victims += 1
 			if victims > 0:
-				score += 70.0 + victims * 10.0
+				score += 140.0 + victims * 15.0  # capture (top priority)
 			if _is_threatened(player, to_cell):
-				score -= 18.0
+				score -= 15.0
 
 	var from_cell := absolute_cell(player, from_progress)
 	if from_cell >= 0 and not is_safe_cell(from_cell) and _is_threatened(player, from_cell):
-		score += 30.0
+		score += 35.0  # escape danger
 	return score
 
 

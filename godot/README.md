@@ -2,23 +2,31 @@
 
 A complete Ludo game built with the **Godot Engine 4.7.2** (GDScript),
 with a Ludo King-style feature set and original SYBER branding/art.
-Package `com.syber.ludo.godot`, version 3.0 (code 3) — installs alongside
+Package `com.syber.ludo.godot`, version 3.2 (code 5) — installs alongside
 the older native app, no signature conflict.
 
 ## Modes
 
-- **VS Computer** — 2, 3 or 4 players against heuristic AI; choose your colour.
-- **Local Multiplayer** — pass-and-play on one phone, Human/AI seats.
-- **Online Multiplayer** — quick match against the SYBER Ludo server.
-- **Private Room** — create a room, share the 6-character code; friends
-  use **Join Room**. Empty seats are played by the computer.
+- **VS Computer** — 2, 3 or 4 players against smart Bot AI; choose your
+  colour and optional player names.
+- **Local Multiplayer** — pass-and-play on one phone, Human/AI seats,
+  optional names per seat.
+- **Online Multiplayer / Private Room / Join Room** — Coming Soon
+  (offline-first build; online code kept behind the popup, no network
+  calls are made).
 
 ## Features
 
 - Animated home screen (floating tokens/dice), profile chip, level,
   coins/gems wallet (start 1000/10, win +200 offline/local, +500 online).
-- Tween-animated dice and token hops, pulsing movable tokens,
-  capture particle bursts + screen shake, win confetti, button animations.
+- Ludo King-style glossy 3D-look pawn tokens (custom-drawn teardrop
+  pawns, specular highlight, white collar, drop shadow), pulsing golden
+  ring + bounce on movable tokens, parabolic tile-by-tile hops with
+  squash-and-stretch landing, smart 2x2 stacking on shared tiles.
+- Classic 15x15 board: coloured home yards with white inner box and
+  token spots, star safe tiles, home-stretch arrows, 4-triangle centre.
+- Animated 3D-style dice in the active player's corner, capture particle
+  bursts + screen shake, win confetti, button animations.
 - 3 board themes — Classic, Royal Night, Candy.
 - Quick chat + emoji reactions with speech bubbles (AI replies offline;
   online chat stored on the server).
