@@ -18,23 +18,38 @@ const BOARD_SIZE := 680.0
 const CELL := BOARD_SIZE / 15.0
 
 const THEMES := {
-	"Classic": {
-		"bg_top": Color(0.16, 0.10, 0.42), "bg_bottom": Color(0.35, 0.12, 0.55),
+	"Royal King": {
+		"bg_center": Color(0.30, 0.11, 0.58), "bg_edge": Color(0.07, 0.03, 0.20),
+		"bg_top": Color(0.30, 0.11, 0.58), "bg_bottom": Color(0.07, 0.03, 0.20),
 		"board": Color(1.0, 0.97, 0.90), "cell": Color(1, 1, 1),
-		"line": Color(0.62, 0.62, 0.68), "panel": Color(1, 1, 1, 0.14),
-		"text": Color(1, 1, 1), "accent": Color(1.0, 0.82, 0.25),
+		"line": Color(0.62, 0.62, 0.68), "panel": Color(0.16, 0.08, 0.38, 0.92),
+		"text": Color(1, 1, 1), "accent": Color(0.98, 0.75, 0.14),
+		"rim": Color(0.98, 0.75, 0.14), "hud_bg": Color(0.13, 0.06, 0.32, 0.95),
+		"frame_a": Color(0.96, 0.62, 0.04), "frame_b": Color(0.47, 0.21, 0.05),
+		"particle": Color(0.99, 0.88, 0.28), "title_top": Color(0.99, 0.94, 0.54),
+		"title_bottom": Color(0.71, 0.33, 0.04),
 	},
-	"Royal Night": {
-		"bg_top": Color(0.03, 0.03, 0.10), "bg_bottom": Color(0.10, 0.06, 0.22),
-		"board": Color(0.13, 0.12, 0.22), "cell": Color(0.20, 0.19, 0.32),
-		"line": Color(0.85, 0.68, 0.25), "panel": Color(1.0, 0.84, 0.30, 0.12),
-		"text": Color(1.0, 0.93, 0.75), "accent": Color(1.0, 0.84, 0.30),
+	"Syber Neon": {
+		"bg_center": Color(0.07, 0.11, 0.24), "bg_edge": Color(0.02, 0.02, 0.05),
+		"bg_top": Color(0.07, 0.11, 0.24), "bg_bottom": Color(0.02, 0.02, 0.05),
+		"board": Color(0.92, 0.97, 1.0), "cell": Color(1, 1, 1),
+		"line": Color(0.45, 0.60, 0.72), "panel": Color(0.05, 0.10, 0.24, 0.92),
+		"text": Color(0.92, 0.98, 1.0), "accent": Color(0.13, 0.83, 0.93),
+		"rim": Color(0.13, 0.83, 0.93), "hud_bg": Color(0.04, 0.08, 0.20, 0.95),
+		"frame_a": Color(0.13, 0.83, 0.93), "frame_b": Color(0.49, 0.23, 0.93),
+		"particle": Color(0.13, 0.83, 0.93), "title_top": Color(0.40, 0.91, 0.98),
+		"title_bottom": Color(0.01, 0.52, 0.78),
 	},
-	"Candy": {
-		"bg_top": Color(0.98, 0.45, 0.75), "bg_bottom": Color(0.55, 0.35, 0.95),
-		"board": Color(1.0, 0.95, 0.98), "cell": Color(1, 1, 1),
-		"line": Color(0.92, 0.60, 0.78), "panel": Color(1, 1, 1, 0.22),
-		"text": Color(1, 1, 1), "accent": Color(1.0, 0.95, 0.35),
+	"Luxury Gold": {
+		"bg_center": Color(0.02, 0.40, 0.30), "bg_edge": Color(0.01, 0.10, 0.08),
+		"bg_top": Color(0.02, 0.40, 0.30), "bg_bottom": Color(0.01, 0.10, 0.08),
+		"board": Color(1.0, 0.98, 0.92), "cell": Color(1, 1, 1),
+		"line": Color(0.62, 0.62, 0.55), "panel": Color(0.04, 0.22, 0.17, 0.92),
+		"text": Color(1.0, 0.98, 0.90), "accent": Color(0.99, 0.83, 0.30),
+		"rim": Color(0.99, 0.83, 0.30), "hud_bg": Color(0.03, 0.18, 0.14, 0.95),
+		"frame_a": Color(0.99, 0.94, 0.54), "frame_b": Color(0.64, 0.42, 0.04),
+		"particle": Color(0.99, 0.83, 0.30), "title_top": Color(0.99, 0.98, 0.79),
+		"title_bottom": Color(0.52, 0.35, 0.04),
 	},
 }
 
@@ -77,10 +92,27 @@ class DiceView:
 			game.on_dice_tapped()
 
 
+class TitleView:
+	extends Control
+	var game = null
+
+	func _ready() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _process(_delta: float) -> void:
+		if visible:
+			queue_redraw()
+
+	func _draw() -> void:
+		if game:
+			game.draw_title(self)
+
+
 # --- settings / wallet ---
 var player_name := "SYBER"
 var server_url := "http://5.175.140.36:8765"
-var theme_name := "Classic"
+var theme_name := "Royal King"
+var vibe_on := true
 var sound_on := true
 var music_on := true
 var vibration_on := true
@@ -123,6 +155,9 @@ var winner_subtitle: Label
 var winner_rematch_button: Button
 var toast_label: Label
 var coming_soon_overlay: Control
+var vibe_card: Panel
+var vibe_card_label: Label
+var vibe_tween: Tween
 var setup_name_edits: Array = []
 var custom_names := ["", "", "", ""]
 var capture_particles: CPUParticles2D
@@ -207,17 +242,19 @@ func _ready() -> void:
 	show_screen("home")
 	_update_home()
 	_play_music()
+	if vibe_on:
+		get_tree().create_timer(0.7).timeout.connect(func() -> void: vibe_toast("Ajao yaar, aaj board pe raaj karte hain!"))
 
 
 func _process(delta: float) -> void:
-	if current_screen == "home":
-		for f in floaters:
-			f["pos"].y -= f["speed"] * delta
-			f["rot"] += delta * 0.4
-			if f["pos"].y < -60:
-				f["pos"].y = 1340
-				f["pos"].x = rng.randf_range(30, 690)
-		queue_redraw()
+	for f in floaters:
+		f["pos"].y -= f["speed"] * delta
+		f["pos"].x += sin(Time.get_ticks_msec() / 900.0 + f["rot"] * 6.0) * 8.0 * delta
+		f["rot"] += delta * 0.4
+		if f["pos"].y < -60:
+			f["pos"].y = size.y + 60
+			f["pos"].x = rng.randf_range(10, maxf(size.x - 10.0, 710.0))
+	queue_redraw()
 	if shake > 0.0:
 		shake = max(0.0, shake - delta * 30.0)
 		if board:
@@ -236,39 +273,49 @@ func _process(delta: float) -> void:
 
 func _draw() -> void:
 	var th := theme()
-	var top: Color = th["bg_top"]
-	var bottom: Color = th["bg_bottom"]
-	var bands := 24
+	var view := size
+	if view.x < 10.0 or view.y < 10.0:
+		view = Vector2(720, 1280)
+	var edge: Color = th["bg_edge"]
+	var center_col: Color = th["bg_center"]
+	var bands := 32
 	for i in range(bands):
-		var c := top.lerp(bottom, float(i) / bands)
-		draw_rect(Rect2(0, i * 1280.0 / bands, 720, 1280.0 / bands + 1), c)
-	if current_screen == "home":
-		for f in floaters:
-			var pos: Vector2 = f["pos"]
-			var col: Color = f["color"]
-			col.a = 0.35
-			if f["kind"] == 0:
-				draw_circle(pos, 26, col)
-				draw_circle(pos, 17, Color(1, 1, 1, 0.35))
-				draw_circle(pos, 10, col)
-			else:
-				var pts := PackedVector2Array()
-				for k in range(4):
-					var a: float = f["rot"] + k * PI / 2.0
-					pts.append(pos + Vector2(cos(a), sin(a)) * 30.0)
-				draw_colored_polygon(pts, col)
-
-
+		var c := center_col.lerp(edge, float(i) / bands)
+		draw_rect(Rect2(0, i * view.y / bands, view.x, view.y / bands + 1), c)
+	var glow_c := Vector2(view.x * 0.5, view.y * 0.18)
+	for i in range(14, 0, -1):
+		var gc: Color = center_col.lightened(0.16)
+		gc.a = 0.055
+		draw_circle(glow_c, view.x * 0.075 * i, gc)
+	var pat := Color(1, 1, 1, 0.045)
+	var step := 72.0
+	var rows := int(view.y / step) + 2
+	var cols := int(view.x / step) + 2
+	for r in range(rows):
+		for cidx in range(cols):
+			var cx := cidx * step + (step * 0.5 if r % 2 == 1 else 0.0)
+			var cy := r * step
+			draw_polyline(PackedVector2Array([
+				Vector2(cx, cy - 18), Vector2(cx + 18, cy),
+				Vector2(cx, cy + 18), Vector2(cx - 18, cy), Vector2(cx, cy - 18),
+			]), pat, 1.5)
+	var pcol: Color = th["particle"]
+	for f in floaters:
+		var pos: Vector2 = f["pos"]
+		var twinkle := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 700.0 + f["rot"] * 9.0)
+		var bc := pcol
+		bc.a = 0.10 + twinkle * 0.16
+		draw_circle(pos, f["radius"] * 2.1, Color(bc, bc.a * 0.35))
+		draw_circle(pos, f["radius"], bc)
+		draw_circle(pos, f["radius"] * 0.42, Color(1, 1, 1, 0.20 + twinkle * 0.20))
 func _make_floaters() -> void:
-	for i in range(14):
+	for i in range(26):
 		floaters.append({
-			"pos": Vector2(rng.randf_range(30, 690), rng.randf_range(0, 1280)),
-			"speed": rng.randf_range(18, 45),
+			"pos": Vector2(rng.randf_range(10, 710), rng.randf_range(0, 1280)),
+			"speed": rng.randf_range(16, 46),
 			"rot": rng.randf_range(0, TAU),
-			"color": PLAYER_COLORS[i % 4],
-			"kind": i % 2,
+			"radius": rng.randf_range(3.0, 9.0),
 		})
-
 
 # ------------------------------------------------------------------ settings
 
@@ -278,8 +325,13 @@ func load_settings() -> void:
 		player_name = str(cfg.get_value("profile", "name", player_name))
 		server_url = str(cfg.get_value("online", "server_url", server_url))
 		theme_name = str(cfg.get_value("ui", "theme", theme_name))
+		# Migrate v3.2 theme names to the v3.3 heavy 3D themes.
+		var legacy := {"Classic": "Royal King", "Royal Night": "Royal King", "Candy": "Luxury Gold"}
+		if legacy.has(theme_name):
+			theme_name = legacy[theme_name]
 		if not THEMES.has(theme_name):
-			theme_name = "Classic"
+			theme_name = "Royal King"
+		vibe_on = bool(cfg.get_value("ui", "vibe", true))
 		sound_on = bool(cfg.get_value("ui", "sound", true))
 		music_on = bool(cfg.get_value("ui", "music", true))
 		vibration_on = bool(cfg.get_value("ui", "vibration", true))
@@ -293,6 +345,7 @@ func save_settings() -> void:
 	cfg.set_value("profile", "name", player_name)
 	cfg.set_value("online", "server_url", server_url)
 	cfg.set_value("ui", "theme", theme_name)
+	cfg.set_value("ui", "vibe", vibe_on)
 	cfg.set_value("ui", "sound", sound_on)
 	cfg.set_value("ui", "music", music_on)
 	cfg.set_value("ui", "vibration", vibration_on)
@@ -383,35 +436,125 @@ func style_box(color: Color, radius: int, border := Color(0, 0, 0, 0), border_w 
 	return s
 
 
-func make_button(parent: Control, text: String, pos: Vector2, size: Vector2, color: Color, callback: Callable, font_size := 34) -> Button:
+func style_box_3d(color: Color, radius: int, rim: Color) -> StyleBoxFlat:
+	# Heavy 3D bevel: rim outline + thick darker bottom lip via shadow.
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = color
+	sb.corner_radius_top_left = radius
+	sb.corner_radius_top_right = radius
+	sb.corner_radius_bottom_left = radius
+	sb.corner_radius_bottom_right = radius
+	sb.border_color = rim
+	sb.border_width_left = 2
+	sb.border_width_right = 2
+	sb.border_width_top = 2
+	sb.border_width_bottom = 2
+	sb.shadow_color = color.darkened(0.55)
+	sb.shadow_size = 1
+	sb.shadow_offset = Vector2(0, 8)
+	return sb
+
+
+func make_button(parent: Control, text: String, pos: Vector2, size: Vector2, color: Color, callback: Callable, font_size := 34, burst := false) -> Button:
 	var b := Button.new()
 	b.text = text
 	b.position = pos
 	b.size = size
 	b.pivot_offset = size / 2.0
+	b.set_meta("home_y", pos.y)
+	var rim: Color = theme()["rim"]
 	b.add_theme_font_size_override("font_size", font_size)
 	b.add_theme_color_override("font_color", Color.WHITE)
 	b.add_theme_color_override("font_hover_color", Color.WHITE)
 	b.add_theme_color_override("font_pressed_color", Color.WHITE)
-	b.add_theme_stylebox_override("normal", style_box(color, 22, Color(1, 1, 1, 0.55), 3))
-	b.add_theme_stylebox_override("hover", style_box(color.lightened(0.12), 22, Color.WHITE, 3))
-	b.add_theme_stylebox_override("pressed", style_box(color.darkened(0.15), 22, Color.WHITE, 3))
-	b.add_theme_stylebox_override("focus", style_box(Color(0, 0, 0, 0), 22))
+	b.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.55))
+	b.add_theme_constant_override("shadow_offset_x", 0)
+	b.add_theme_constant_override("shadow_offset_y", 2)
+	b.add_theme_stylebox_override("normal", style_box_3d(color, 20, rim))
+	b.add_theme_stylebox_override("hover", style_box_3d(color.lightened(0.10), 20, rim.lightened(0.25)))
+	var pressed_sb := style_box_3d(color.darkened(0.12), 20, rim)
+	pressed_sb.shadow_offset = Vector2(0, 2)
+	b.add_theme_stylebox_override("pressed", pressed_sb)
+	b.add_theme_stylebox_override("disabled", style_box_3d(color.darkened(0.25), 20, rim.darkened(0.3)))
+	b.add_theme_stylebox_override("focus", style_box(Color(0, 0, 0, 0), 20))
+	# Top specular gloss band.
+	var gloss := Panel.new()
+	gloss.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	gloss.position = Vector2(7, 4)
+	gloss.size = Vector2(size.x - 14, size.y * 0.42)
+	var gloss_sb := StyleBoxFlat.new()
+	gloss_sb.bg_color = Color(1, 1, 1, 0.26)
+	gloss_sb.corner_radius_top_left = 16
+	gloss_sb.corner_radius_top_right = 16
+	gloss_sb.corner_radius_bottom_left = 30
+	gloss_sb.corner_radius_bottom_right = 30
+	gloss.add_theme_stylebox_override("panel", gloss_sb)
+	b.add_child(gloss)
 	b.pressed.connect(func() -> void:
 		play_sound("click")
+		if burst:
+			_press_burst(b)
 		callback.call()
 	)
 	b.button_down.connect(func() -> void:
 		var tw := create_tween()
-		tw.tween_property(b, "scale", Vector2(0.94, 0.94), 0.08)
+		tw.set_parallel(true)
+		tw.tween_property(b, "position:y", float(b.get_meta("home_y")) + 6.0, 0.07)
+		tw.tween_property(b, "scale", Vector2(0.985, 0.97), 0.07)
 	)
 	b.button_up.connect(func() -> void:
 		var tw := create_tween()
-		tw.tween_property(b, "scale", Vector2.ONE, 0.12).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		tw.set_parallel(true)
+		tw.tween_property(b, "position:y", float(b.get_meta("home_y")), 0.14).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		tw.tween_property(b, "scale", Vector2.ONE, 0.14).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	)
 	parent.add_child(b)
 	return b
 
+
+func _press_burst(b: Button) -> void:
+	var p := CPUParticles2D.new()
+	p.amount = 16
+	p.lifetime = 0.55
+	p.one_shot = true
+	p.explosiveness = 0.95
+	p.direction = Vector2(0, -1)
+	p.spread = 180.0
+	p.gravity = Vector2(0, 320)
+	p.initial_velocity_min = 90.0
+	p.initial_velocity_max = 240.0
+	p.scale_amount_min = 2.5
+	p.scale_amount_max = 5.0
+	p.color = theme()["particle"]
+	p.z_index = 80
+	p.position = b.global_position + b.size / 2.0
+	add_child(p)
+	p.restart()
+	get_tree().create_timer(0.8).timeout.connect(p.queue_free)
+
+
+func make_hud_pill(parent: Control, pos: Vector2, size: Vector2) -> Panel:
+	var th := theme()
+	var pill := Panel.new()
+	pill.position = pos
+	pill.size = size
+	var sb := style_box_3d(th["hud_bg"], int(size.y / 2.0), th["rim"])
+	sb.shadow_offset = Vector2(0, 4)
+	pill.add_theme_stylebox_override("panel", sb)
+	parent.add_child(pill)
+	var hi := Panel.new()
+	hi.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hi.position = Vector2(10, 3)
+	hi.size = Vector2(size.x - 20, size.y * 0.36)
+	var hi_sb := StyleBoxFlat.new()
+	hi_sb.bg_color = Color(1, 1, 1, 0.14)
+	hi_sb.corner_radius_top_left = int(size.y / 2.0)
+	hi_sb.corner_radius_top_right = int(size.y / 2.0)
+	hi_sb.corner_radius_bottom_left = 24
+	hi_sb.corner_radius_bottom_right = 24
+	hi.add_theme_stylebox_override("panel", hi_sb)
+	pill.add_child(hi)
+	return pill
 
 func make_panel(parent: Control, pos: Vector2, size: Vector2, color: Color, radius := 24) -> Panel:
 	var p := Panel.new()
@@ -474,6 +617,116 @@ func toast(text: String) -> void:
 	tw.tween_interval(2.2)
 	tw.tween_property(toast_label, "modulate:a", 0.0, 0.5)
 
+# ------------------------------------------------------------- title / vibe
+
+func draw_title(tv: Control) -> void:
+	var th := theme()
+	var font := ThemeDB.fallback_font
+	var now := Time.get_ticks_msec() / 1000.0
+	var cx := tv.size.x / 2.0
+	# Golden crown emblem with idle bobbing.
+	var bob := sin(now * 2.1) * 6.0
+	var cy := 52.0 + bob
+	var tilt := sin(now * 2.1) * 0.045
+	var crown_pts := [
+		Vector2(-62, 26), Vector2(-74, -26), Vector2(-34, 2), Vector2(0, -40),
+		Vector2(34, 2), Vector2(74, -26), Vector2(62, 26),
+	]
+	for pass_i in range(3):
+		var pts := PackedVector2Array()
+		var grow: float = [1.10, 1.0, 0.86][pass_i]
+		var cols := [Color(0.45, 0.26, 0.02), Color(0.96, 0.62, 0.04), Color(0.99, 0.85, 0.25)]
+		for v in crown_pts:
+			pts.append(Vector2(cx, cy) + v.rotated(tilt) * grow + Vector2(0, 5.0 if pass_i == 0 else 0.0))
+		tv.draw_colored_polygon(pts, cols[pass_i])
+	# Crown base band + tip orbs + ruby gem.
+	var band := Rect2(cx - 62, cy + 28, 124, 17)
+	tv.draw_style_box(style_box(Color(0.85, 0.52, 0.03), 8, Color(0.99, 0.94, 0.54), 2), band)
+	tv.draw_rect(Rect2(band.position + Vector2(6, 3), Vector2(band.size.x - 12, 5)), Color(1, 1, 1, 0.35))
+	for tip in [Vector2(-74, -30), Vector2(0, -45), Vector2(74, -30)]:
+		var tp: Vector2 = Vector2(cx, cy) + tip.rotated(tilt)
+		tv.draw_circle(tp + Vector2(0, 3), 8, Color(0, 0, 0, 0.30))
+		tv.draw_circle(tp, 8, Color(0.99, 0.88, 0.28))
+		tv.draw_circle(tp + Vector2(-2.5, -2.5), 3, Color.WHITE)
+	var gem_c := Vector2(cx, cy + 6)
+	tv.draw_colored_polygon(PackedVector2Array([
+		gem_c + Vector2(0, -15), gem_c + Vector2(11, 0), gem_c + Vector2(0, 15), gem_c + Vector2(-11, 0),
+	]), Color(0.96, 0.25, 0.37))
+	tv.draw_circle(gem_c + Vector2(-3, -5), 3, Color(1, 1, 1, 0.85))
+	# SYBER in gold gradient-look (layered offsets), LUDO white 3D extrude.
+	_draw_extruded_text(tv, font, "SYBER", Vector2(cx, 168), 88, th["title_top"], th["title_bottom"])
+	_draw_extruded_text(tv, font, "LUDO", Vector2(cx, 262), 112, Color.WHITE, Color(0.39, 0.45, 0.55))
+	# Periodic shine sweep across the title block.
+	var sweep := fmod(now, 4.5) / 4.5
+	if sweep < 0.28:
+		var sx := lerpf(-140.0, tv.size.x + 140.0, sweep / 0.28)
+		tv.draw_colored_polygon(PackedVector2Array([
+			Vector2(sx - 46, 78), Vector2(sx + 10, 78), Vector2(sx - 40, 272), Vector2(sx - 96, 272),
+		]), Color(1, 1, 1, 0.10))
+	var sub := "★  King Style Board Game  ★"
+	var sub_w := font.get_string_size(sub, HORIZONTAL_ALIGNMENT_LEFT, -1, 29).x
+	tv.draw_string(font, Vector2(cx - sub_w / 2.0, 300), sub, HORIZONTAL_ALIGNMENT_LEFT, -1, 29, th["accent"])
+
+
+func _draw_extruded_text(tv: Control, font: Font, text: String, center_baseline: Vector2, font_size: int, top_col: Color, bottom_col: Color) -> void:
+	var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+	var x := center_baseline.x - w / 2.0
+	# Dark extrude stack.
+	for i in range(7, 0, -1):
+		tv.draw_string(font, Vector2(x, center_baseline.y + i * 1.6), text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Color(0.05, 0.04, 0.12, 0.9))
+	# Gradient-look layers, bottom colour up to top highlight.
+	for i in range(5, -1, -1):
+		var c := bottom_col.lerp(top_col, 1.0 - float(i) / 5.0)
+		tv.draw_string(font, Vector2(x, center_baseline.y - i * 1.1), text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, c)
+	tv.draw_string(font, Vector2(x, center_baseline.y - 6.5), text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Color(top_col, 0.55))
+
+
+func _build_vibe_card() -> void:
+	vibe_card = Panel.new()
+	vibe_card.position = Vector2(60, 112)
+	vibe_card.size = Vector2(600, 92)
+	vibe_card.z_index = 120
+	vibe_card.visible = false
+	var sb := style_box_3d(Color(0.09, 0.06, 0.24, 0.96), 20, theme()["rim"])
+	sb.shadow_offset = Vector2(0, 5)
+	vibe_card.add_theme_stylebox_override("panel", sb)
+	add_child(vibe_card)
+	make_label(vibe_card, "👑", Vector2(14, 18), 44, theme()["accent"], HORIZONTAL_ALIGNMENT_CENTER, 70)
+	vibe_card_label = make_label(vibe_card, "", Vector2(92, 14), 28, Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT, 490)
+	vibe_card_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	vibe_card_label.size = Vector2(490, 68)
+
+
+func vibe_toast(msg: String) -> void:
+	if not vibe_on:
+		return
+	if vibe_card == null:
+		_build_vibe_card()
+	vibe_card_label.text = msg
+	vibe_card.visible = true
+	if vibe_tween and vibe_tween.is_valid():
+		vibe_tween.kill()
+	vibe_card.position = Vector2(60, 92)
+	vibe_card.modulate.a = 0.0
+	vibe_tween = create_tween()
+	vibe_tween.set_parallel(true)
+	vibe_tween.tween_property(vibe_card, "position:y", 112.0, 0.32).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	vibe_tween.tween_property(vibe_card, "modulate:a", 1.0, 0.25)
+	vibe_tween.chain().tween_interval(2.6)
+	vibe_tween.tween_property(vibe_card, "modulate:a", 0.0, 0.45)
+	vibe_tween.tween_callback(func() -> void: vibe_card.visible = false)
+
+
+func apply_ui_theme(name: String) -> void:
+	if not THEMES.has(name):
+		return
+	theme_name = name
+	save_settings()
+	_rebuild_all()
+	show_screen("home")
+	vibe_toast(name + " theme lag gaya! 👑")
+
+
 # ------------------------------------------------------------------- screens
 
 func _build_screens() -> void:
@@ -515,34 +768,50 @@ func show_coming_soon() -> void:
 func _build_home() -> void:
 	var s := new_screen("home")
 	var th := theme()
-	# Profile + wallet bar
-	make_panel(s, Vector2(20, 24), Vector2(330, 76), th["panel"], 38)
-	home_profile_label = make_label(s, "", Vector2(40, 38), 28, th["text"], HORIZONTAL_ALIGNMENT_LEFT, 300)
-	make_panel(s, Vector2(370, 24), Vector2(160, 76), th["panel"], 38)
-	home_coins_label = make_label(s, "", Vector2(380, 40), 30, th["accent"], HORIZONTAL_ALIGNMENT_CENTER, 140)
-	make_panel(s, Vector2(545, 24), Vector2(155, 76), th["panel"], 38)
-	home_gems_label = make_label(s, "", Vector2(555, 40), 30, Color(0.55, 0.9, 1.0), HORIZONTAL_ALIGNMENT_CENTER, 135)
+	# Top HUD pills: dark glass, golden rim, inner highlight.
+	make_hud_pill(s, Vector2(20, 24), Vector2(330, 76))
+	home_profile_label = make_label(s, "", Vector2(40, 40), 28, th["text"], HORIZONTAL_ALIGNMENT_LEFT, 300)
+	make_hud_pill(s, Vector2(370, 24), Vector2(160, 76))
+	home_coins_label = make_label(s, "", Vector2(380, 42), 30, th["accent"], HORIZONTAL_ALIGNMENT_CENTER, 140)
+	make_hud_pill(s, Vector2(545, 24), Vector2(155, 76))
+	home_gems_label = make_label(s, "", Vector2(555, 42), 30, Color(0.55, 0.9, 1.0), HORIZONTAL_ALIGNMENT_CENTER, 135)
 
-	make_label(s, "SYBER", Vector2(20, 140), 92, th["accent"])
-	make_label(s, "LUDO", Vector2(20, 238), 118, Color.WHITE)
-	make_label(s, "★  King Style Board Game  ★", Vector2(20, 366), 30, th["text"])
-	make_label(s, "● OFFLINE MODE ACTIVE", Vector2(20, 404), 26, Color(0.45, 1.0, 0.6))
+	# Crown emblem + extruded title (custom drawn, bobbing + shine sweep).
+	var title := TitleView.new()
+	title.game = self
+	title.position = Vector2(20, 104)
+	title.size = Vector2(680, 312)
+	s.add_child(title)
+	make_label(s, "● OFFLINE MODE ACTIVE", Vector2(20, 414), 26, Color(0.45, 1.0, 0.6))
 
-	var y := 450.0
+	var y := 452.0
 	var modes := [
-		["🤖  VS Computer", Color(0.90, 0.30, 0.35), func() -> void: open_setup("computer")],
-		["👨‍👩‍👧  Local Multiplayer", Color(0.20, 0.65, 0.95), func() -> void: open_setup("local")],
-		["🌐  Online Multiplayer  🔒", Color(0.35, 0.45, 0.42), func() -> void: show_coming_soon()],
-		["🔐  Private Room  🔒", Color(0.42, 0.38, 0.55), func() -> void: show_coming_soon()],
-		["🔑  Join Room  🔒", Color(0.55, 0.45, 0.32), func() -> void: show_coming_soon()],
+		["🤖  VS Computer", Color(0.88, 0.10, 0.28), "Ajao yaar, Bot ko aaj board pe hara dete hain!", func() -> void: open_setup("computer")],
+		["👨‍👩‍👧  Local Multiplayer", Color(0.01, 0.52, 0.78), "Doston ke sath Pass & Play ka maza hi alag hai!", func() -> void: open_setup("local")],
+		["🌐  Online Multiplayer  🔒", Color(0.09, 0.64, 0.29), "Online jald aa raha hai, abhi offline raaj karo!", func() -> void: show_coming_soon()],
+		["🔐  Private Room  🔒", Color(0.58, 0.20, 0.92), "Private room jald khulega, squad tayyar rakho!", func() -> void: show_coming_soon()],
+		["🔑  Join Room  🔒", Color(0.96, 0.62, 0.04), "Room code wala mode jald aa raha hai!", func() -> void: show_coming_soon()],
 	]
 	for m in modes:
-		make_button(s, m[0], Vector2(90, y), Vector2(540, 92), m[1], m[2], 38)
+		var vibe_line: String = m[2]
+		var action: Callable = m[3]
+		make_button(s, m[0], Vector2(90, y), Vector2(540, 92), m[1], func() -> void:
+			vibe_toast(vibe_line)
+			action.call()
+		, 38, true)
 		y += 112
-	make_button(s, "⚙ Settings", Vector2(90, y + 6), Vector2(260, 76), Color(0.30, 0.32, 0.45), func() -> void: open_settings(), 30)
-	make_button(s, "❓ How to Play", Vector2(370, y + 6), Vector2(260, 76), Color(0.30, 0.32, 0.45), func() -> void: show_screen("help"), 30)
-	make_label(s, "Godot Engine Edition • v3.2 • Offline", Vector2(20, 1218), 24, Color(1, 1, 1, 0.65))
-
+	make_button(s, "⚙ Settings", Vector2(90, y + 4), Vector2(260, 76), Color(0.24, 0.28, 0.38), func() -> void: open_settings(), 30, true)
+	make_button(s, "❓ How to Play", Vector2(370, y + 4), Vector2(260, 76), Color(0.24, 0.28, 0.38), func() -> void: show_screen("help"), 30, true)
+	# Theme selector pills.
+	var theme_names := THEMES.keys()
+	for i in range(theme_names.size()):
+		var tname: String = theme_names[i]
+		var selected := tname == theme_name
+		var pill := make_button(s, tname, Vector2(90 + i * 184, 1108), Vector2(172, 58),
+			Color(0.96, 0.62, 0.04) if selected else Color(0.16, 0.18, 0.30),
+			func() -> void: apply_ui_theme(tname), 24)
+		pill.modulate.a = 1.0 if selected else 0.85
+	make_label(s, "Godot Engine Edition • v3.3 • Offline", Vector2(20, 1196), 24, Color(1, 1, 1, 0.65))
 
 func _update_home() -> void:
 	var level := 1 + wins / 3
@@ -669,13 +938,13 @@ func _build_settings() -> void:
 		_rebuild_all()
 		open_settings()
 	, 30)
-	var toggles := [["sound", "🔊 Sound"], ["music", "🎵 Music"], ["vibration", "📳 Vibration"]]
+	var toggles := [["sound", "🔊 Sound"], ["music", "🎵 Music"], ["vibration", "📳 Vibration"], ["vibe", "👑 Friendly Vibe (Roman Urdu)"]]
 	for i in range(toggles.size()):
 		var key: String = toggles[i][0]
-		make_label(s, toggles[i][1], Vector2(60, 630 + i * 105), 34, th["text"], HORIZONTAL_ALIGNMENT_LEFT, 350)
-		var b := make_button(s, "", Vector2(450, 618 + i * 105), Vector2(210, 76), Color(0.35, 0.38, 0.55), func() -> void: _toggle_setting(key), 30)
+		make_label(s, toggles[i][1], Vector2(60, 624 + i * 98), 32 if key == "vibe" else 34, th["text"], HORIZONTAL_ALIGNMENT_LEFT, 390)
+		var b := make_button(s, "", Vector2(470, 612 + i * 98), Vector2(190, 72), Color(0.35, 0.38, 0.55), func() -> void: _toggle_setting(key), 30)
 		settings_toggles[key] = b
-	make_button(s, "💾 Save", Vector2(110, 985), Vector2(500, 92), Color(0.20, 0.78, 0.45), func() -> void:
+	make_button(s, "💾 Save", Vector2(110, 1018), Vector2(500, 88), Color(0.20, 0.78, 0.45), func() -> void:
 		player_name = settings_name_edit.text.strip_edges()
 		if player_name == "":
 			player_name = "SYBER"
@@ -685,7 +954,7 @@ func _build_settings() -> void:
 		toast("Settings saved")
 		show_screen("home")
 	, 38)
-	make_button(s, "← Back", Vector2(110, 1100), Vector2(500, 80), Color(0.30, 0.32, 0.45), func() -> void: show_screen("home"), 32)
+	make_button(s, "← Back", Vector2(110, 1122), Vector2(500, 76), Color(0.30, 0.32, 0.45), func() -> void: show_screen("home"), 32)
 
 
 func open_settings() -> void:
@@ -697,7 +966,7 @@ func open_settings() -> void:
 
 
 func _refresh_toggles() -> void:
-	var values := {"sound": sound_on, "music": music_on, "vibration": vibration_on}
+	var values := {"sound": sound_on, "music": music_on, "vibration": vibration_on, "vibe": vibe_on}
 	for key in settings_toggles:
 		var b: Button = settings_toggles[key]
 		b.text = "ON" if values[key] else "OFF"
@@ -710,6 +979,12 @@ func _toggle_setting(key: String) -> void:
 	elif key == "music":
 		music_on = not music_on
 		_play_music()
+	elif key == "vibe":
+		vibe_on = not vibe_on
+		if vibe_on:
+			vibe_toast("Friendly Vibe ON ho gayi hai!")
+		elif vibe_card:
+			vibe_card.visible = false
 	else:
 		vibration_on = not vibration_on
 	save_settings()
@@ -1018,8 +1293,11 @@ func snap_tokens() -> void:
 
 func draw_board(b: Control) -> void:
 	var th := theme()
-	# Shadow + board base
-	b.draw_rect(Rect2(6, 10, BOARD_SIZE, BOARD_SIZE), Color(0, 0, 0, 0.35))
+	# Theme board frame (gradient-look bands) + shadow + board base.
+	b.draw_style_box(style_box(Color(0, 0, 0, 0.40), 26), Rect2(-6, 2, BOARD_SIZE + 12, BOARD_SIZE + 12))
+	b.draw_style_box(style_box(th["frame_b"], 24), Rect2(-11, -11, BOARD_SIZE + 22, BOARD_SIZE + 22))
+	b.draw_style_box(style_box(th["frame_a"], 20), Rect2(-7, -7, BOARD_SIZE + 14, BOARD_SIZE + 14))
+	b.draw_rect(Rect2(-7, -7, BOARD_SIZE + 14, 7), Color(1, 1, 1, 0.35))
 	b.draw_rect(Rect2(0, 0, BOARD_SIZE, BOARD_SIZE), th["board"])
 	# Bases
 	var base_xy := [Vector2(0, 0), Vector2(9, 0), Vector2(9, 9), Vector2(0, 9)]
@@ -1136,7 +1414,7 @@ func _draw_token(b: Control, pos: Vector2, player: int, sc: float, squash: Vecto
 		Vector2(-0.25, -0.38), Vector2(-0.17, -0.50),
 	]
 	for pass_i in range(2):
-		var grow := 1.10 if pass_i == 0 else 1.0
+		var grow: float = 1.10 if pass_i == 0 else 1.0
 		var pts := PackedVector2Array()
 		for v in profile:
 			pts.append(c + Vector2(v.x * u * grow * squash.x, v.y * u * grow * squash.y + (2.0 if pass_i == 0 else 0.0)))
@@ -1420,6 +1698,8 @@ func do_local_roll() -> void:
 	await animate_dice(value)
 	animating = false
 	engine.roll_dice_value(value)
+	if value == 6:
+		vibe_toast("Oye hoye, 6 aa gaya! Ab chal dikhao!")
 	set_message(engine.last_message)
 	update_chips()
 	refresh_roll_button()
@@ -1465,6 +1745,7 @@ func do_local_move(token: int) -> void:
 	snap_tokens()
 	if int(result["captured"]) > 0:
 		play_sound("capture")
+		vibe_toast("Kya baat hai, goti kaat di!")
 		vibrate(90)
 		shake = 7.0
 		burst_particles(token_pos[player][token], PLAYER_COLORS[player])
@@ -1521,6 +1802,7 @@ func maybe_ai_turn() -> void:
 		snap_tokens()
 		if int(result["captured"]) > 0:
 			play_sound("capture")
+			vibe_toast("Oho! Bot ne goti kaat di, badla lo!")
 			shake = 7.0
 			burst_particles(token_pos[player][token], PLAYER_COLORS[player])
 			show_bubble(player, EMOJIS[rng.randi_range(0, EMOJIS.size() - 1)])
@@ -1535,6 +1817,7 @@ func maybe_ai_turn() -> void:
 	if mode != "online" and engine.winner == -1 and not seat_ai[engine.turn]:
 		play_sound("turn")
 		vibrate(35)
+		vibe_toast("Tumhari baari hai, chal dikhao!")
 
 
 func restart_game() -> void:
@@ -1590,6 +1873,8 @@ func on_game_won(winner_seat: int) -> void:
 	winner_title.text = seat_names[winner_seat] + " Wins! 🎉"
 	winner_subtitle.text = ("+%d 🪙  •  Balance %d" % [reward, coins]) if profile_won else "Better luck next time!"
 	winner_rematch_button.text = "🔄 Rematch" if mode == "online" else "🔄 Play Again"
+	if profile_won:
+		vibe_toast("Zabardast jeet, king ban gaye!")
 	play_sound("win" if profile_won else "lose")
 	vibrate(160)
 	confetti_particles.color = PLAYER_COLORS[winner_seat]

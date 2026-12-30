@@ -89,6 +89,27 @@ func _init() -> void:
 		failures.append("stacked tokens not fanned out: " + str(seen.size()))
 	print("smoke: stacking distinct positions=", seen.size())
 
+	# 5) v3.3 themes + Friendly Vibe toggle.
+	for tname in ["Royal King", "Syber Neon", "Luxury Gold"]:
+		scene.apply_ui_theme(tname)
+		await create_timer(0.3).timeout
+		if scene.theme_name != tname:
+			failures.append("theme switch failed: " + tname)
+		if scene.current_screen != "home":
+			failures.append("theme switch left home: " + scene.current_screen)
+	print("smoke: themes ok, current=", scene.theme_name)
+	scene.vibe_on = false
+	scene.vibe_toast("test line")
+	await create_timer(0.2).timeout
+	if scene.vibe_card != null and scene.vibe_card.visible:
+		failures.append("vibe toast shown while toggle off")
+	scene.vibe_on = true
+	scene.vibe_toast("Ajao yaar, aaj board pe raaj karte hain!")
+	await create_timer(0.2).timeout
+	if scene.vibe_card == null or not scene.vibe_card.visible:
+		failures.append("vibe toast not shown while toggle on")
+	print("smoke: vibe toggle ok")
+
 	if failures.is_empty():
 		print("SMOKE TEST PASS")
 		quit(0)

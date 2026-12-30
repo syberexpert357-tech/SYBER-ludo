@@ -27,7 +27,8 @@ the older native app, no signature conflict.
   token spots, star safe tiles, home-stretch arrows, 4-triangle centre.
 - Animated 3D-style dice in the active player's corner, capture particle
   bursts + screen shake, win confetti, button animations.
-- 3 board themes — Classic, Royal Night, Candy.
+- 3 heavy 3D UI themes — Royal King, Syber Neon, Luxury Gold (home pills or Settings), gradient + bokeh background, crown title emblem, 3D bevel buttons.
+- Friendly Vibe (Roman Urdu) toasts, toggleable in Settings.
 - Quick chat + emoji reactions with speech bubbles (AI replies offline;
   online chat stored on the server).
 - Pause menu (resume/restart/resign/quit), 15-second turn timer with
