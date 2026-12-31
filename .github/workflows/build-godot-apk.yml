@@ -57,6 +57,33 @@ jobs:
           ~/godot-editor/Godot_v${GODOT_VERSION}_linux.x86_64 --version
           ls "$TEMPLATE_DIR" | head
 
+      - name: Cache Gradle dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-godot-${{ env.GODOT_VERSION }}-${{ runner.os }}
+
+      - name: Install Android Gradle build template
+        run: |
+          set -e
+          TEMPLATE_DIR="$HOME/.local/share/godot/export_templates/${GODOT_TEMPLATE_VERSION}"
+          if [ ! -f "$TEMPLATE_DIR/android_source.zip" ]; then
+            curl -sL -o /tmp/templates.tpz \
+              "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_export_templates.tpz"
+            mkdir -p /tmp/tpz "$TEMPLATE_DIR"
+            unzip -o -q /tmp/templates.tpz -d /tmp/tpz
+            cp -r /tmp/tpz/templates/* "$TEMPLATE_DIR"/
+          fi
+          rm -rf godot/android
+          mkdir -p godot/android/build
+          echo "${GODOT_TEMPLATE_VERSION}" > godot/android/.build_version
+          : > godot/android/build/.gdignore
+          unzip -o -q "$TEMPLATE_DIR/android_source.zip" -d godot/android/build
+          chmod +x godot/android/build/gradlew
+          ls -lh godot/android/build/libs/release/
+
       - name: Configure Godot editor settings (Java + Android SDK)
         run: |
           set -e
@@ -117,6 +144,23 @@ jobs:
           ls -lh godot/build/SyberLudo.apk
           sha256sum godot/build/SyberLudo.apk
 
+      - name: Verify APK signature and manifest
+        run: |
+          set -e
+          BT_DIR=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)
+          "$BT_DIR/apksigner" verify --verbose --print-certs godot/build/SyberLudo.apk
+          "$BT_DIR/aapt2" dump badging godot/build/SyberLudo.apk | head -n 20
+          python3 - <<'PY'
+          import subprocess, re, sys
+          bt = subprocess.check_output("ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -n 1", shell=True, text=True).strip()
+          xml = subprocess.check_output([f"{bt}/aapt2", "dump", "xmltree", "--file", "AndroidManifest.xml", "godot/build/SyberLudo.apk"], text=True)
+          auths = re.findall(r':authorities\([^)]+\)="([^"]+)"', xml)
+          print("Provider authorities:", auths)
+          if len(auths) != len(set(auths)):
+              print("ERROR: duplicate provider authorities found!", file=sys.stderr)
+              sys.exit(1)
+          PY
+
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
@@ -131,4 +175,4 @@ jobs:
           gh release create "godot-build-${{ github.run_number }}" \
             godot/build/SyberLudo.apk \
             --title "SYBER Ludo Godot build ${{ github.run_number }}" \
-            --notes "Godot Engine APK built by GitHub Actions."
+            --notes "Godot Engine APK (Gradle Release Build) built by GitHub Actions."
