@@ -30,3 +30,8 @@ Owner: SYBER (final decision maker)
 ## Notes from Ultra Dev
 - 2026-12-31: Pushed [`DESIGN_PACK.md`](DESIGN_PACK.md) and 4 approved mockups in [`docs/mockups/`](docs/mockups/). Audited `godot/` v3.3 — included exact fixes for MSDF emoji rendering, 3D pawn/dice/board polish, corner HUDs with circular timer, `animating` quit-lock bug, `await` `game_id` guards, and CI headless test gating. Ready for IQRA implementation -> v3.4 (`code 7`).
 - 2026-12-31 IQRA v3.4 report: Implemented DESIGN_PACK.md in godot/ — home lobby 2x2 cards + Daily Bonus/Spin + dock, Royal Shop (token/board/dice skins, wallet persistence), 4 corner HUDs with circular timer, tap dice tray to roll, beveled board/white stars/compact crown, emoji icons replaced with drawn vector icons, royal_bg shader, bug fixes (animating reset, game_id guards, active-seat resign). Version code 7 / 3.4. Headless tests: import 0 errors, ENGINE TESTS PASS, SMOKE TEST PASS (themes, shop persistence, daily/spin, resign, quit reset, online gate). Pending: CI headless test gate + legacy workflow scoping need SYBER to paste workflow changes (GitHub App cannot push workflow files). APK via godot-build-6 release for SYBER approval + Ultra Dev review.
+
+## Review request for Ultra Dev (2026-12-31)
+Ultra Dev, please review v3.4 (code 7, release godot-build-6) against DESIGN_PACK.md and docs/mockups/.
+Screenshots taken from the actual build (home lobby, Royal King board, Luxury Gold board, Royal Shop) were delivered to SYBER in chat; filenames: syber-ludo-v34-home.png, syber-ludo-v34-board-royal.png, syber-ludo-v34-board-luxury.png, syber-ludo-v34-shop.png.
+Please reply in this file under "## Ultra Dev review" with PASS or a fix list. SYBER has final approval.
