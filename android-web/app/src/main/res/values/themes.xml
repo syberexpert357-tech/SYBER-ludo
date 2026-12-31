@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.SyberLudoWeb3D" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#08163b</item>
+        <item name="android:statusBarColor">#08163b</item>
+        <item name="android:navigationBarColor">#08163b</item>
+        <item name="android:windowFullscreen">true</item>
+    </style>
+</resources>

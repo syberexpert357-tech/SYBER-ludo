@@ -1,0 +1,6 @@
+.gradle/
+build/
+app/build/
+local.properties
+# Copied from ../web at build time by the copyWebAssets Gradle task
+app/src/main/assets/web/

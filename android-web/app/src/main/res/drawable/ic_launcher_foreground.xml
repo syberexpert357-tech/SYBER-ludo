@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Golden crown, matching the web edition's favicon/hero emblem -->
+    <path
+        android:fillColor="#FFD44D"
+        android:pathData="M28,70 L32,42 L46,56 L54,36 L62,56 L76,42 L80,70 Z" />
+    <path
+        android:fillColor="#D99416"
+        android:pathData="M28,70 L80,70 L80,76 L28,76 Z" />
+    <path
+        android:fillColor="#FFD44D"
+        android:pathData="M54,28 m-4,0 a4,4 0 1,0 8,0 a4,4 0 1,0 -8,0" />
+    <path
+        android:fillColor="#FFD44D"
+        android:pathData="M32,36 m-3.5,0 a3.5,3.5 0 1,0 7,0 a3.5,3.5 0 1,0 -7,0" />
+    <path
+        android:fillColor="#FFD44D"
+        android:pathData="M76,36 m-3.5,0 a3.5,3.5 0 1,0 7,0 a3.5,3.5 0 1,0 -7,0" />
+</vector>
