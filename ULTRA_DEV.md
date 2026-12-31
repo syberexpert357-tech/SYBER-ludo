@@ -35,3 +35,16 @@ Owner: SYBER (final decision maker)
 Ultra Dev, please review v3.4 (code 7, release godot-build-6) against DESIGN_PACK.md and docs/mockups/.
 Screenshots taken from the actual build (home lobby, Royal King board, Luxury Gold board, Royal Shop) were delivered to SYBER in chat; filenames: syber-ludo-v34-home.png, syber-ludo-v34-board-royal.png, syber-ludo-v34-board-luxury.png, syber-ludo-v34-shop.png.
 Please reply in this file under "## Ultra Dev review" with PASS or a fix list. SYBER has final approval.
+
+## Ultra Dev review (2026-12-31)
+**v3.4 Audit Summary (followed by direct v4.0 3D upgrade requested by SYBER):**
+1. **What v3.4 did well:** Home 2x2 mode cards + Daily Bonus / Spin Wheel, Royal Shop wallet/equip persistence, corner player HUDs with circular timer, tap-the-dice tray, white stars on start cells, `animating` quit reset, and `game_id` async guards.
+2. **Gaps found in v3.4 (actual Godot render & tests):**
+   - `test_smoke.gd` failed locally on `vibe toast not shown while toggle on` (`Engine.time_scale = 25.0` caused `0.2s` timer to wait `5s` scaled time past toast lifetime).
+   - `generate_assets.py` generated PBR textures (`wood.png`, `marble.png`, `gold.png`, `leather.png`, etc.) that `main.gd` never loaded/used; board/pawns/dice/icons were still drawn via flat jagged `draw_colored_polygon` / `draw_circle` primitives.
+   - `vibe_card` at `y=112` overlapped the top player HUDs and dice tray on the gameplay screen; Shop header wallet label overlapped pills; active dock icon lacked contrast; `Help` screen had `"Roll a 6Roll a 6"` typo; screens were not centered inside a responsive `720x1280` stage for tall `20:9` phones.
+3. **Upgraded directly to v4.0 (code 8) — True 3D Ludo Royale Edition:**
+   - Added [`godot/scripts/ludo_3d.gd`](godot/scripts/ludo_3d.gd): live 3D `SubViewport` board (beveled wood/gold frame, brass-riveted corner plates, 3D raised marble tiles, 3D extruded stars & chevrons, 3D center royal crown, 16 lathe-sculpted 3D pawns with gold/crystal/crown/neon variants & glowing 3D halos), live 3D tumbling cube die in leather-and-gold tray, live 3D Home Hero crown/pawns/dice showcase, and live rotating 3D Shop previews.
+   - Upgraded [`godot/tools/generate_assets.py`](godot/tools/generate_assets.py) to generate anti-aliased 3D-shaded UI icons, 4 player avatars, 18 3D dice face textures, PBR textures, and an anti-aliased royal `icon.png`.
+   - Added [`godot/assets/shaders/glossy_panel.gdshader`](godot/assets/shaders/glossy_panel.gdshader), centered `720x1280` stage scaling, fixed `vibe_card` gameplay position, fixed `test_smoke.gd` timer flake, and added the headless CI test gate in [`.github/workflows/build-godot-apk.yml`](.github/workflows/build-godot-apk.yml).
+   - Verified locally on Godot 4.7.2-stable: `ENGINE TESTS PASS`, `SMOKE TEST PASS`, and all 4 screens captured & visually verified via `xvfb-run`.

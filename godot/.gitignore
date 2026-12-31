@@ -4,3 +4,9 @@ build/
 *.jks
 export_credentials.cfg
 .import/
+icon.png
+assets/sounds/*.wav
+assets/textures/*.png
+assets/textures/*.png.import
+assets/ui/*.png
+assets/ui/*.png.import

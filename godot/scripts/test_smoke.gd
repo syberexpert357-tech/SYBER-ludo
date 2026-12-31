@@ -105,12 +105,12 @@ func _init() -> void:
 		failures.append("vibe toast shown while toggle off")
 	scene.vibe_on = true
 	scene.vibe_toast("Ajao yaar, aaj board pe raaj karte hain!")
-	await create_timer(0.2).timeout
+	await process_frame
 	if scene.vibe_card == null or not scene.vibe_card.visible:
 		failures.append("vibe toast not shown while toggle on")
 	print("smoke: vibe toggle ok")
 
-	# 6) v3.4 shop unlock/equip + persistence.
+	# 6) v3.4/v4.0 shop unlock/equip + persistence.
 	scene.coins = 5000
 	scene.gems = 100
 	scene.owned_tokens = ["classic"]
@@ -178,6 +178,10 @@ func _init() -> void:
 	if scene.current_screen != "home":
 		failures.append("quit_to_home did not go home")
 	print("smoke: quit reset ok")
+
+	scene.queue_free()
+	await process_frame
+	await process_frame
 
 	if failures.is_empty():
 		print("SMOKE TEST PASS")

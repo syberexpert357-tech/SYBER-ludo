@@ -92,6 +92,14 @@ jobs:
           ~/godot-editor/Godot_v${GODOT_VERSION}_linux.x86_64 \
             --headless --path godot --import || true
 
+      - name: Run headless engine and smoke tests
+        run: |
+          set -e
+          ~/godot-editor/Godot_v${GODOT_VERSION}_linux.x86_64 \
+            --headless --path godot --script scripts/test_engine.gd
+          ~/godot-editor/Godot_v${GODOT_VERSION}_linux.x86_64 \
+            --headless --path godot --script scripts/test_smoke.gd
+
       - name: Export Android APK
         env:
           GODOT_ANDROID_KEYSTORE_RELEASE_PATH: ${{ runner.temp }}/syberludo.keystore

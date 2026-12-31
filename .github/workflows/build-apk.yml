@@ -3,6 +3,12 @@ name: Build APK
 on:
   push:
     branches: [main]
+    paths:
+      - "src/**"
+      - "res/**"
+      - "AndroidManifest.xml"
+      - "build.sh"
+      - ".github/workflows/build-apk.yml"
   workflow_dispatch:
 
 permissions:

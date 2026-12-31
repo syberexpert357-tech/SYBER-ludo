@@ -1,10 +1,11 @@
 extends Control
 
-## SYBER Ludo (Godot edition) — home, setup, board game, online rooms.
-## UI is built in code with real Godot nodes; board/dice are custom-drawn
-## Controls, tokens animate with Tweens, effects use CPUParticles2D.
+## SYBER Ludo v4.0 (3D Ludo Royale Edition)
+## True 3D board, lathe-sculpted 3D pawns, and 3D tumbling dice via SubViewports,
+## paired with SDF glossy shader UI and pure-stdlib anti-aliased PNG assets.
 
 const LudoRules = preload("res://scripts/ludo_engine.gd")
+const Ludo3D = preload("res://scripts/ludo_3d.gd")
 
 const PLAYER_COLORS := [
 	Color(0.90, 0.22, 0.27), Color(0.18, 0.80, 0.44),
@@ -12,9 +13,9 @@ const PLAYER_COLORS := [
 ]
 const COLOR_NAMES := ["Red", "Green", "Yellow", "Blue"]
 const QUICK_CHAT := ["Good luck!", "Nice move!", "Hurry up!", "Oops!", "Well played!"]
-const EMOJIS := ["GG", ":)", "Wow!", "Oops", "Nice!", "Ha!"]  # text reactions (MSDF-safe)
-const BOARD_POS := Vector2(20, 196)
-const BOARD_SIZE := 680.0
+const EMOJIS := ["GG", ":)", "Wow!", "Oops", "Nice!", "Ha!"]
+const BOARD_POS := Vector2(10, 198)
+const BOARD_SIZE := 700.0
 const CELL := BOARD_SIZE / 15.0
 
 const THEMES := {
@@ -63,106 +64,58 @@ const THEMES := {
 }
 
 const TOKEN_STYLES := [
-	{"id": "classic", "name": "Classic Glossy", "rarity": "COMMON", "price": 0, "currency": "coins", "card": Color(0.55, 0.38, 0.10)},
-	{"id": "crystal", "name": "Crystal Jewel", "rarity": "RARE", "price": 1500, "currency": "coins", "card": Color(0.10, 0.28, 0.55)},
-	{"id": "crown", "name": "Royal Crown", "rarity": "LEGENDARY", "price": 2500, "currency": "coins", "card": Color(0.32, 0.12, 0.42)},
-	{"id": "neon", "name": "Neon Cyber", "rarity": "EPIC", "price": 50, "currency": "gems", "card": Color(0.16, 0.08, 0.38)},
+	{"id": "classic", "name": "Classic Glossy", "rarity": "COMMON", "price": 0, "currency": "coins", "card": Color(0.48, 0.32, 0.08)},
+	{"id": "crystal", "name": "Crystal Jewel", "rarity": "RARE", "price": 1500, "currency": "coins", "card": Color(0.09, 0.24, 0.50)},
+	{"id": "crown", "name": "Royal Crown", "rarity": "LEGENDARY", "price": 2500, "currency": "coins", "card": Color(0.28, 0.11, 0.38)},
+	{"id": "neon", "name": "Neon Cyber", "rarity": "EPIC", "price": 50, "currency": "gems", "card": Color(0.12, 0.08, 0.32)},
 ]
 const DICE_STYLES := [
-	{"id": "ivory", "name": "Ivory Classic", "rarity": "COMMON", "price": 0, "currency": "coins", "card": Color(0.45, 0.36, 0.18)},
+	{"id": "ivory", "name": "Ivory Classic", "rarity": "COMMON", "price": 0, "currency": "coins", "card": Color(0.42, 0.32, 0.15)},
 	{"id": "obsidian", "name": "Obsidian Gold", "rarity": "RARE", "price": 1200, "currency": "coins", "card": Color(0.10, 0.10, 0.14)},
 	{"id": "neon", "name": "Neon Cube", "rarity": "EPIC", "price": 40, "currency": "gems", "card": Color(0.08, 0.14, 0.34)},
 ]
 const SPIN_REWARDS := [50, 100, 150, 200, 300, 500]
 
-class BoardView:
+
+class TitleTextView:
 	extends Control
 	var game = null
-
-	func _ready() -> void:
-		mouse_filter = Control.MOUSE_FILTER_STOP
-
-	func _process(_delta: float) -> void:
-		# Only redraw when something on the board actually moves.
-		if visible and game and (game.animating or game.shake > 0.0 or game.can_human_move()):
-			queue_redraw()
-
-	func _draw() -> void:
-		if game:
-			game.draw_board(self)
-
-	func _gui_input(event: InputEvent) -> void:
-		if game and event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-			game.on_board_tapped(event.position)
-
-
-class DiceView:
-	extends Control
-	var game = null
-	var value: int = 6
-
-	func _ready() -> void:
-		mouse_filter = Control.MOUSE_FILTER_STOP
-		pivot_offset = size / 2.0
-
-	var _acc := 0.0
-	func _process(delta: float) -> void:
-		_acc += delta
-		if visible and _acc >= 0.06 and game and game.can_human_roll():
-			_acc = 0.0
-			queue_redraw()
-
-	func _draw() -> void:
-		if game:
-			game.draw_dice(self, value)
-
-	func _gui_input(event: InputEvent) -> void:
-		if game and event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-			game.on_dice_tapped()
-
-
-class TitleView:
-	extends Control
-	var game = null
-	var _acc := 0.0
-
-	func _ready() -> void:
-		mouse_filter = Control.MOUSE_FILTER_IGNORE
-
-	func _process(delta: float) -> void:
-		_acc += delta
-		if visible and _acc >= 0.05:
-			_acc = 0.0
-			queue_redraw()
-
-	func _draw() -> void:
-		if game:
-			game.draw_title(self)
-
-
-class IconView:
-	## Custom-drawn vector icon (replaces color emoji glyphs, MSDF-safe).
-	extends Control
-	var game = null
-	var kind := ""
-	var data := ""
 
 	func _ready() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 	func _draw() -> void:
 		if game:
-			game.draw_icon(self, kind, data)
+			game.draw_title_text(self)
+
+
+class SpinWheelView:
+	extends Control
+	var game = null
+
+	func _ready() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _draw() -> void:
+		if game:
+			game.draw_spin_wheel(self)
 
 
 class HudView:
-	## Corner player HUD art: avatar, golden countdown arc, finished stars.
 	extends Control
 	var game = null
 	var seat := 0
+	var _acc := 0.0
 
 	func _ready() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _process(delta: float) -> void:
+		if visible and game and seat == game.current_turn() and game.turn_timer_active:
+			_acc += delta
+			if _acc >= 0.05:
+				_acc = 0.0
+				queue_redraw()
 
 	func _draw() -> void:
 		if game:
@@ -188,19 +141,22 @@ var last_daily_unix := 0
 var last_spin_unix := 0
 var shop_tab := "tokens"
 var shop_grid: Control
-var shop_wallet_label: Label
+var shop_coins_label: Label
+var shop_gems_label: Label
 var shop_tab_buttons := {}
 var daily_button: Button
 var spin_button: Button
 var spin_overlay: Control
-var spin_wheel_view: IconView
+var spin_wheel_view: SpinWheelView
 var spin_angle := 0.0
 var game_coins_label: Label
 var game_gems_label: Label
-var game_sound_button: Button
+var game_sound_icon: TextureRect
 var game_vibe_button: Button
 var hud_views: Array = []
 var bg_rect: ColorRect
+var stage: Control
+var _gloss_shader: Shader
 var _redraw_acc := 0.0
 
 # --- screens / widgets ---
@@ -221,11 +177,12 @@ var lobby_players_label: Label
 var lobby_start_button: Button
 var lobby_status_label: Label
 var join_code_edit: LineEdit
-var board: BoardView
-var dice_view: DiceView
+var board: Ludo3D.Board3DView
+var dice_view: Ludo3D.Dice3DView
 var message_label: Label
 var chips: Array = []
 var chip_labels: Array = []
+var chip_star_rows: Array = []
 var bubble_labels: Array = []
 var timer_bar: ColorRect
 var roll_button: Button
@@ -265,6 +222,7 @@ var seat_names := ["Red", "Green", "Yellow", "Blue"]
 var profile_seat := 0
 var display_tokens: Array = []
 var token_pos: Array = []
+var token_hop_y: Array = []
 var token_scale: Array = []
 var token_squash: Array = []
 var animating := false
@@ -322,26 +280,50 @@ func _update_bg_uniforms() -> void:
 	mat.set_shader_parameter("accent_color", th["accent"])
 
 
+func _layout_stage() -> void:
+	if stage == null:
+		return
+	var view := get_viewport_rect().size
+	if view.x < 10.0 or view.y < 10.0:
+		view = Vector2(720, 1280)
+	var sc := minf(view.x / 720.0, view.y / 1280.0)
+	stage.scale = Vector2(sc, sc)
+	stage.position = (view - Vector2(720.0, 1280.0) * sc) * 0.5
+
+
 func _ready() -> void:
 	rng.randomize()
 	load_settings()
+	if ResourceLoader.exists("res://assets/shaders/glossy_panel.gdshader"):
+		_gloss_shader = load("res://assets/shaders/glossy_panel.gdshader")
 	for p in range(4):
 		var row: Array = []
 		var prow: Array = []
+		var hrow: Array = []
 		var srow: Array = []
 		var qrow: Array = []
 		for t in range(4):
 			row.append(-1)
 			prow.append(Vector2.ZERO)
+			hrow.append(0.0)
 			srow.append(1.0)
 			qrow.append(Vector2.ONE)
 		display_tokens.append(row)
 		token_pos.append(prow)
+		token_hop_y.append(hrow)
 		token_scale.append(srow)
 		token_squash.append(qrow)
 	_load_sounds()
 	_make_floaters()
 	_build_bg()
+
+	stage = Control.new()
+	stage.size = Vector2(720, 1280)
+	stage.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(stage)
+	resized.connect(_layout_stage)
+	_layout_stage()
+
 	_build_screens()
 	http = HTTPRequest.new()
 	http.timeout = 15.0
@@ -370,9 +352,6 @@ func _process(delta: float) -> void:
 	if _redraw_acc >= 0.05:
 		_redraw_acc = 0.0
 		queue_redraw()
-		for hv in hud_views:
-			if is_instance_valid(hv) and hv.visible:
-				hv.queue_redraw()
 	if shake > 0.0:
 		shake = max(0.0, shake - delta * 30.0)
 		if board:
@@ -381,36 +360,33 @@ func _process(delta: float) -> void:
 		board.position = BOARD_POS
 	if turn_timer_active and not paused_game and current_screen == "game":
 		turn_time_left -= delta
-		if timer_bar:
-			timer_bar.size.x = 680.0 * clamp(turn_time_left / 15.0, 0.0, 1.0)
 		if turn_time_left <= 0.0:
 			turn_timer_active = false
 			_on_turn_timeout()
 
 
 func _draw() -> void:
-	# Gradient/sunburst/filigree come from royal_bg.gdshader; here we
-	# only paint the animated golden bokeh layer above it.
 	var th := theme()
 	var pcol: Color = th["particle"]
 	for f in floaters:
 		var pos: Vector2 = f["pos"]
 		var twinkle := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 700.0 + f["rot"] * 9.0)
 		var bc := pcol
-		bc.a = 0.10 + twinkle * 0.16
+		bc.a = 0.09 + twinkle * 0.14
 		draw_circle(pos, f["radius"] * 2.1, Color(bc, bc.a * 0.35))
 		draw_circle(pos, f["radius"], bc)
-		draw_circle(pos, f["radius"] * 0.42, Color(1, 1, 1, 0.20 + twinkle * 0.20))
+		draw_circle(pos, f["radius"] * 0.42, Color(1, 1, 1, 0.18 + twinkle * 0.18))
 
 
 func _make_floaters() -> void:
-	for i in range(26):
+	for i in range(22):
 		floaters.append({
 			"pos": Vector2(rng.randf_range(10, 710), rng.randf_range(0, 1280)),
-			"speed": rng.randf_range(16, 46),
+			"speed": rng.randf_range(16, 44),
 			"rot": rng.randf_range(0, TAU),
-			"radius": rng.randf_range(3.0, 9.0),
+			"radius": rng.randf_range(3.0, 8.5),
 		})
+
 
 # ------------------------------------------------------------------ settings
 
@@ -420,7 +396,6 @@ func load_settings() -> void:
 		player_name = str(cfg.get_value("profile", "name", player_name))
 		server_url = str(cfg.get_value("online", "server_url", server_url))
 		theme_name = str(cfg.get_value("ui", "theme", theme_name))
-		# Migrate v3.2 theme names to the v3.3 heavy 3D themes.
 		var legacy := {"Classic": "Royal King", "Royal Night": "Royal King", "Candy": "Luxury Gold"}
 		if legacy.has(theme_name):
 			theme_name = legacy[theme_name]
@@ -499,7 +474,7 @@ func play_sound(name: String) -> void:
 
 
 func _play_music() -> void:
-	if music_on and current_screen in ["home", "setup", "settings", "help", "lobby"]:
+	if music_on and current_screen in ["home", "setup", "settings", "help", "lobby", "shop"]:
 		if not music_player.playing:
 			music_player.play()
 	else:
@@ -513,260 +488,28 @@ func vibrate(ms: int) -> void:
 
 # -------------------------------------------------------------- UI factories
 
-func make_icon(parent: Control, kind: String, pos: Vector2, size: Vector2, data := "") -> IconView:
-	var iv := IconView.new()
-	iv.game = self
-	iv.kind = kind
-	iv.data = data
-	iv.position = pos
-	iv.size = size
-	parent.add_child(iv)
-	return iv
+func make_tex_icon(parent: Control, icon_name: String, pos: Vector2, sz: Vector2) -> TextureRect:
+	var tr := TextureRect.new()
+	tr.position = pos
+	tr.size = sz
+	tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	tr.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	tr.texture = Ludo3D.load_tex("res://assets/ui/" + icon_name + ".png")
+	parent.add_child(tr)
+	return tr
 
 
-func _icon_crown(c: Control, center: Vector2, w: float, gold: Color) -> void:
-	var h := w * 0.72
-	var pts := PackedVector2Array()
-	for v in [Vector2(-0.5, 0.32), Vector2(-0.58, -0.34), Vector2(-0.24, -0.02),
-			Vector2(0, -0.5), Vector2(0.24, -0.02), Vector2(0.58, -0.34), Vector2(0.5, 0.32)]:
-		pts.append(center + Vector2(v.x * w, v.y * h * 1.4))
-	c.draw_colored_polygon(pts, gold.darkened(0.25))
-	var pts2 := PackedVector2Array()
-	for p in pts:
-		pts2.append(center + (p - center) * 0.86 + Vector2(0, -h * 0.06))
-	c.draw_colored_polygon(pts2, gold)
-	c.draw_style_box(style_box(gold.darkened(0.12), 5, gold.lightened(0.4), 2),
-		Rect2(center + Vector2(-w * 0.46, h * 0.34), Vector2(w * 0.92, h * 0.26)))
-	for tip in [Vector2(-0.58, -0.42), Vector2(0, -0.62), Vector2(0.58, -0.42)]:
-		c.draw_circle(center + Vector2(tip.x * w, tip.y * h * 1.4), w * 0.075, gold.lightened(0.3))
-	c.draw_colored_polygon(PackedVector2Array([
-		center + Vector2(0, -h * 0.28), center + Vector2(w * 0.10, 0),
-		center + Vector2(0, h * 0.28), center + Vector2(-w * 0.10, 0)]), Color(0.90, 0.16, 0.28))
-
-
-func draw_icon(c: Control, kind: String, data: String) -> void:
-	var th := theme()
-	var gold: Color = th["frame_gold"]
-	var ctr := c.size / 2.0
-	var u := minf(c.size.x, c.size.y)
-	match kind:
-		"crown":
-			_icon_crown(c, ctr, u * 0.92, gold)
-		"coin":
-			c.draw_circle(ctr + Vector2(0, 2), u * 0.42, Color(0, 0, 0, 0.3))
-			c.draw_circle(ctr, u * 0.42, Color(0.96, 0.70, 0.10))
-			c.draw_arc(ctr, u * 0.42, 0, TAU, 40, Color(0.72, 0.46, 0.04), 3.0)
-			c.draw_arc(ctr, u * 0.30, 0, TAU, 36, Color(1, 0.88, 0.35), 3.0)
-			var f := ThemeDB.fallback_font
-			c.draw_string(f, ctr + Vector2(-u * 0.11, u * 0.16), "S", HORIZONTAL_ALIGNMENT_LEFT, -1, int(u * 0.44), Color(0.72, 0.46, 0.04))
-			c.draw_circle(ctr + Vector2(-u * 0.16, -u * 0.18), u * 0.07, Color(1, 1, 1, 0.8))
-		"gem":
-			var pts := PackedVector2Array([ctr + Vector2(-u*0.34, -u*0.16), ctr + Vector2(-u*0.16, -u*0.36),
-				ctr + Vector2(u*0.16, -u*0.36), ctr + Vector2(u*0.34, -u*0.16), ctr + Vector2(0, u*0.42)])
-			c.draw_colored_polygon(pts, Color(0.15, 0.65, 0.95))
-			c.draw_colored_polygon(PackedVector2Array([ctr + Vector2(-u*0.34, -u*0.16),
-				ctr + Vector2(u*0.34, -u*0.16), ctr + Vector2(0, u*0.42)]), Color(0.35, 0.82, 1.0))
-			c.draw_polyline(PackedVector2Array([ctr + Vector2(-u*0.16, -u*0.36), ctr + Vector2(0, u*0.42),
-				ctr + Vector2(u*0.16, -u*0.36)]), Color(0.85, 0.97, 1.0), 2.5)
-			c.draw_circle(ctr + Vector2(-u*0.14, -u*0.22), u*0.05, Color.WHITE)
-		"gear":
-			for i in range(8):
-				var a := i * TAU / 8.0
-				var dir := Vector2(cos(a), sin(a))
-				c.draw_line(ctr + dir * u * 0.26, ctr + dir * u * 0.44, gold, u * 0.13)
-			c.draw_circle(ctr, u * 0.32, gold)
-			c.draw_circle(ctr, u * 0.16, th["hud_bg"])
-			c.draw_arc(ctr, u * 0.32, 0, TAU, 36, gold.darkened(0.3), 3.0)
-		"rules":
-			c.draw_style_box(style_box(Color(0.98, 0.94, 0.84), 8, gold, 3),
-				Rect2(ctr - Vector2(u*0.30, u*0.38), Vector2(u*0.60, u*0.76)))
-			for i in range(4):
-				var yy := ctr.y - u * 0.20 + i * u * 0.15
-				c.draw_line(Vector2(ctr.x - u*0.19, yy), Vector2(ctr.x + u*0.19, yy), Color(0.45, 0.38, 0.25), 3.5)
-			_draw_star(c, ctr + Vector2(0, -u*0.30), u * 0.10, Color(0.95, 0.70, 0.10))
-		"bot":
-			var body := Rect2(ctr - Vector2(u*0.34, u*0.10), Vector2(u*0.68, u*0.52))
-			c.draw_style_box(style_box(Color(0.88, 0.92, 0.98), 16, Color(0.35, 0.45, 0.65), 3), body)
-			c.draw_style_box(style_box(Color(0.10, 0.16, 0.30), 12), Rect2(ctr - Vector2(u*0.26, u*0.02), Vector2(u*0.52, u*0.34)))
-			c.draw_circle(ctr + Vector2(-u*0.13, u*0.13), u*0.055, Color(0.35, 0.95, 1.0))
-			c.draw_circle(ctr + Vector2(u*0.13, u*0.13), u*0.055, Color(0.35, 0.95, 1.0))
-			c.draw_arc(ctr + Vector2(0, u*0.20), u*0.11, 0.25, PI - 0.25, 20, Color(0.35, 0.95, 1.0), 3.5)
-			c.draw_line(ctr + Vector2(0, -u*0.10), ctr + Vector2(0, -u*0.34), Color(0.35, 0.45, 0.65), 5.0)
-			c.draw_circle(ctr + Vector2(0, -u*0.40), u*0.075, Color(0.95, 0.30, 0.35))
-			c.draw_circle(ctr + Vector2(-u*0.42, u*0.14), u*0.09, Color(0.65, 0.75, 0.90))
-			c.draw_circle(ctr + Vector2(u*0.42, u*0.14), u*0.09, Color(0.65, 0.75, 0.90))
-		"board":
-			var r := Rect2(ctr - Vector2(u*0.40, u*0.40), Vector2(u*0.80, u*0.80))
-			c.draw_style_box(style_box(Color(0.98, 0.96, 0.90), 10, gold.darkened(0.15), 4), r)
-			var quads := [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)]
-			for i in range(4):
-				var q: Vector2 = r.position + quads[i] * u * 0.40
-				c.draw_rect(Rect2(q, Vector2(u*0.40, u*0.40)), pcolor(i))
-				c.draw_circle(q + Vector2(u*0.20, u*0.20), u*0.11, Color.WHITE)
-				c.draw_circle(q + Vector2(u*0.20, u*0.20), u*0.065, pcolor(i).darkened(0.2))
-			c.draw_circle(ctr, u*0.10, gold)
-		"globe":
-			c.draw_circle(ctr, u*0.40, Color(0.12, 0.55, 0.90))
-			c.draw_arc(ctr, u*0.40, 0, TAU, 44, Color(0.75, 0.93, 1.0), 3.5)
-			_ellipse(c, ctr, Vector2(u*0.17, u*0.40), Color(0, 0, 0, 0))
-			c.draw_arc(ctr, u*0.40, -PI/2, PI/2, 24, Color(0.75, 0.93, 1.0, 0.8), 2.5)
-			for fy in [-0.18, 0.0, 0.18]:
-				var half := sqrt(maxf(0.0, 0.16 - fy*fy)) * u
-				c.draw_line(ctr + Vector2(-half, fy*u), ctr + Vector2(half, fy*u), Color(0.75, 0.93, 1.0, 0.8), 2.5)
-			c.draw_circle(ctr + Vector2(-u*0.15, -u*0.12), u*0.11, Color(0.25, 0.85, 0.45))
-			c.draw_circle(ctr + Vector2(u*0.16, u*0.14), u*0.09, Color(0.25, 0.85, 0.45))
-		"shield":
-			for side in [-1.0, 1.0]:
-				var sc := ctr + Vector2(side * u * 0.20, 0)
-				var pts := PackedVector2Array([sc + Vector2(-u*0.24, -u*0.30), sc + Vector2(u*0.24, -u*0.30),
-					sc + Vector2(u*0.24, u*0.08), sc + Vector2(0, u*0.42), sc + Vector2(-u*0.24, u*0.08)])
-				c.draw_colored_polygon(pts, gold.darkened(0.15))
-				var inner := PackedVector2Array()
-				for p in pts:
-					inner.append(sc + (p - sc) * 0.80)
-				c.draw_colored_polygon(inner, Color(0.15, 0.55, 0.85) if side < 0 else Color(0.15, 0.75, 0.40))
-				c.draw_circle(sc + Vector2(0, -u*0.08), u*0.10, Color(1, 0.85, 0.60))
-				c.draw_arc(sc + Vector2(0, u*0.10), u*0.12, PI, TAU, 18, Color(1, 0.85, 0.60), u*0.10)
-		"lock":
-			c.draw_arc(ctr + Vector2(0, -u*0.08), u*0.20, PI, TAU, 24, gold, u*0.09)
-			c.draw_style_box(style_box(gold, 8, gold.darkened(0.35), 3),
-				Rect2(ctr - Vector2(u*0.30, u*0.02), Vector2(u*0.60, u*0.46)))
-			c.draw_circle(ctr + Vector2(0, u*0.16), u*0.075, Color(0.25, 0.18, 0.05))
-			c.draw_rect(Rect2(ctr + Vector2(-u*0.03, u*0.16), Vector2(u*0.06, u*0.14)), Color(0.25, 0.18, 0.05))
-		"gift":
-			c.draw_style_box(style_box(Color(0.85, 0.18, 0.30), 8, gold, 3),
-				Rect2(ctr - Vector2(u*0.34, u*0.06), Vector2(u*0.68, u*0.44)))
-			c.draw_style_box(style_box(Color(0.95, 0.28, 0.38), 8, gold, 3),
-				Rect2(ctr - Vector2(u*0.40, u*0.24), Vector2(u*0.80, u*0.20)))
-			c.draw_rect(Rect2(ctr - Vector2(u*0.055, u*0.24), Vector2(u*0.11, u*0.62)), gold)
-			c.draw_arc(ctr + Vector2(-u*0.13, -u*0.32), u*0.12, 0, TAU, 22, gold, 5.0)
-			c.draw_arc(ctr + Vector2(u*0.13, -u*0.32), u*0.12, 0, TAU, 22, gold, 5.0)
-		"wheel":
-			var cols := [Color(0.90,0.22,0.27), Color(0.96,0.62,0.04), Color(0.95,0.85,0.15),
-				Color(0.18,0.80,0.44), Color(0.13,0.83,0.93), Color(0.58,0.20,0.92)]
-			for i in range(6):
-				var a0 := spin_angle + i * TAU / 6.0
-				var pts := PackedVector2Array([ctr])
-				for j in range(9):
-					var a := a0 + j * (TAU / 6.0) / 8.0
-					pts.append(ctr + Vector2(cos(a), sin(a)) * u * 0.44)
-				c.draw_colored_polygon(pts, cols[i])
-			c.draw_arc(ctr, u*0.44, 0, TAU, 48, gold, 6.0)
-			c.draw_circle(ctr, u*0.13, gold)
-			c.draw_circle(ctr, u*0.07, Color.WHITE)
-			c.draw_colored_polygon(PackedVector2Array([ctr + Vector2(-u*0.09, -u*0.52),
-				ctr + Vector2(u*0.09, -u*0.52), ctr + Vector2(0, -u*0.34)]), Color(0.90, 0.16, 0.28))
-		"chat":
-			c.draw_style_box(style_box(Color.WHITE, 18, gold, 3),
-				Rect2(ctr - Vector2(u*0.38, u*0.30), Vector2(u*0.76, u*0.52)))
-			c.draw_colored_polygon(PackedVector2Array([ctr + Vector2(-u*0.18, u*0.20),
-				ctr + Vector2(-u*0.02, u*0.20), ctr + Vector2(-u*0.22, u*0.42)]), Color.WHITE)
-			for i in range(3):
-				c.draw_circle(ctr + Vector2((i - 1) * u * 0.19, -u * 0.04), u * 0.055, Color(0.25, 0.30, 0.45))
-		"face":
-			c.draw_circle(ctr, u*0.40, Color(0.99, 0.85, 0.25))
-			c.draw_arc(ctr, u*0.40, 0, TAU, 44, Color(0.85, 0.60, 0.08), 3.5)
-			c.draw_circle(ctr + Vector2(-u*0.14, -u*0.10), u*0.045, Color(0.25, 0.20, 0.10))
-			c.draw_circle(ctr + Vector2(u*0.14, -u*0.10), u*0.045, Color(0.25, 0.20, 0.10))
-			c.draw_arc(ctr + Vector2(0, u*0.04), u*0.20, 0.3, PI - 0.3, 24, Color(0.25, 0.20, 0.10), 4.5)
-		"sound":
-			c.draw_colored_polygon(PackedVector2Array([ctr + Vector2(-u*0.36, -u*0.10),
-				ctr + Vector2(-u*0.14, -u*0.10), ctr + Vector2(u*0.08, -u*0.32),
-				ctr + Vector2(u*0.08, u*0.32), ctr + Vector2(-u*0.14, u*0.10),
-				ctr + Vector2(-u*0.36, u*0.10)]), gold)
-			if sound_on:
-				for i in range(2):
-					c.draw_arc(ctr + Vector2(u*0.10, 0), u * (0.20 + i * 0.14), -1.0, 1.0, 20, gold, 4.5)
-			else:
-				c.draw_line(ctr + Vector2(u*0.16, -u*0.18), ctr + Vector2(u*0.42, u*0.18), Color(0.95, 0.3, 0.3), 6.0)
-				c.draw_line(ctr + Vector2(u*0.42, -u*0.18), ctr + Vector2(u*0.16, u*0.18), Color(0.95, 0.3, 0.3), 6.0)
-		"palette":
-			c.draw_circle(ctr, u*0.40, Color(0.92, 0.80, 0.55))
-			c.draw_arc(ctr, u*0.40, 0, TAU, 44, gold.darkened(0.2), 3.5)
-			var dots := [Color(0.90,0.22,0.27), Color(0.18,0.80,0.44), Color(0.95,0.77,0.06), Color(0.20,0.60,0.86)]
-			for i in range(4):
-				var a := i * TAU / 4.0 + 0.6
-				c.draw_circle(ctr + Vector2(cos(a), sin(a)) * u * 0.22, u * 0.10, dots[i])
-			c.draw_circle(ctr + Vector2(u*0.16, u*0.20), u*0.09, th["hud_bg"])
-		"cart":
-			c.draw_polyline(PackedVector2Array([ctr + Vector2(-u*0.44, -u*0.34),
-				ctr + Vector2(-u*0.32, -u*0.34), ctr + Vector2(-u*0.20, u*0.20),
-				ctr + Vector2(u*0.34, u*0.20), ctr + Vector2(u*0.42, -u*0.22),
-				ctr + Vector2(-u*0.26, -u*0.22)]), gold, 6.0)
-			c.draw_circle(ctr + Vector2(-u*0.14, u*0.36), u*0.075, gold)
-			c.draw_circle(ctr + Vector2(u*0.28, u*0.36), u*0.075, gold)
-		"castle":
-			c.draw_style_box(style_box(gold, 6, gold.darkened(0.3), 3),
-				Rect2(ctr - Vector2(u*0.34, u*0.02), Vector2(u*0.68, u*0.44)))
-			for tx in [-0.34, 0.16]:
-				c.draw_style_box(style_box(gold, 5, gold.darkened(0.3), 3),
-					Rect2(ctr + Vector2(tx * u, -u*0.34), Vector2(u*0.18, u*0.40)))
-			c.draw_style_box(style_box(gold.lightened(0.12), 5, gold.darkened(0.3), 3),
-				Rect2(ctr - Vector2(u*0.11, u*0.40), Vector2(u*0.22, u*0.46)))
-			c.draw_colored_polygon(PackedVector2Array([ctr + Vector2(0, -u*0.40),
-				ctr + Vector2(u*0.22, -u*0.44), ctr + Vector2(0, -u*0.52)]), Color(0.90, 0.22, 0.27))
-			c.draw_arc(ctr + Vector2(0, u*0.42), u*0.11, PI, TAU, 18, Color(0.30, 0.20, 0.08), u*0.16)
-		"avatar":
-			c.draw_circle(ctr, u*0.46, gold)
-			c.draw_circle(ctr, u*0.40, Color(0.55, 0.80, 0.95))
-			c.draw_circle(ctr + Vector2(0, -u*0.08), u*0.17, Color(1, 0.85, 0.65))
-			c.draw_arc(ctr + Vector2(0, u*0.42), u*0.24, PI, TAU, 22, Color(0.85, 0.18, 0.28), u*0.22)
-			_icon_crown(c, ctr + Vector2(0, -u*0.27), u*0.44, gold)
-		"token_preview":
-			for i in range(4):
-				var px := c.size.x * (0.16 + i * 0.23)
-				_draw_token(c, Vector2(px, c.size.y * 0.58), i, 1.15, Vector2.ONE, false, 0.0, data)
-		"dice_preview":
-			draw_dice_rect(c, Rect2(ctr - Vector2(u*0.36, u*0.36), Vector2(u*0.72, u*0.72)), 5, data)
-		"theme_preview":
-			var tt: Dictionary = THEMES[data]
-			var r := Rect2(ctr - Vector2(u*0.42, u*0.42), Vector2(u*0.84, u*0.84))
-			c.draw_style_box(style_box(tt["frame_wood"], 14, tt["frame_gold"], 5), r)
-			var inner := r.grow(-u*0.09)
-			c.draw_rect(inner, tt["tile"])
-			var quads := [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)]
-			for i in range(4):
-				var q: Vector2 = inner.position + quads[i] * inner.size.x * 0.5
-				c.draw_rect(Rect2(q, inner.size * 0.5), tt["player_colors"][i])
-				c.draw_circle(q + inner.size * 0.25, u*0.09, Color.WHITE)
-			c.draw_circle(ctr, u*0.10, tt["frame_gold"])
-
-
-func draw_hud(c: Control, seat: int) -> void:
-	var th := theme()
-	var ctr := Vector2(44, 43)
-	var active_turn := seat == current_turn() and current_winner() == -1
-	# Avatar disc in seat colour with simple face.
-	c.draw_circle(ctr + Vector2(0, 3), 34, Color(0, 0, 0, 0.35))
-	c.draw_circle(ctr, 34, th["frame_gold"])
-	c.draw_circle(ctr, 29, pcolor(seat).lightened(0.25))
-	c.draw_circle(ctr + Vector2(0, -6), 13, Color(1, 0.85, 0.65))
-	c.draw_arc(ctr + Vector2(0, 30), 17, PI, TAU, 20, pcolor(seat).darkened(0.15), 15.0)
-	c.draw_circle(ctr + Vector2(-5, -8), 2.4, Color(0.2, 0.15, 0.1))
-	c.draw_circle(ctr + Vector2(5, -8), 2.4, Color(0.2, 0.15, 0.1))
-	c.draw_arc(ctr + Vector2(0, -2), 7, 0.35, PI - 0.35, 14, Color(0.2, 0.15, 0.1), 2.6)
-	if seat_ai[seat]:
-		# Bot antenna marks AI seats.
-		c.draw_line(ctr + Vector2(0, -29), ctr + Vector2(0, -38), Color(0.85, 0.9, 1.0), 3.5)
-		c.draw_circle(ctr + Vector2(0, -40), 4, Color(0.95, 0.3, 0.35))
-	# Golden countdown arc for the active player.
-	if active_turn:
-		var frac := 1.0
-		if turn_timer_active:
-			frac = clampf(turn_time_left / 15.0, 0.0, 1.0)
-		c.draw_arc(ctr, 39, -PI / 2.0, -PI / 2.0 + TAU * frac, 48,
-			Color(0.35, 0.95, 0.45) if frac > 0.34 else Color(0.98, 0.35, 0.3), 6.0)
-		c.draw_arc(ctr, 39, 0, TAU, 48, Color(1, 0.85, 0.25, 0.35), 2.0)
-
-func make_label(parent: Control, text: String, pos: Vector2, size: int, color: Color, align := HORIZONTAL_ALIGNMENT_CENTER, width := 680.0) -> Label:
+func make_label(parent: Control, text: String, pos: Vector2, font_sz: int, color: Color, align := HORIZONTAL_ALIGNMENT_CENTER, width := 680.0) -> Label:
 	var l := Label.new()
 	l.text = text
 	l.position = pos
-	l.size = Vector2(width, size * 1.5)
+	l.size = Vector2(width, font_sz * 1.5)
 	l.horizontal_alignment = align
-	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_font_size_override("font_size", font_sz)
 	l.add_theme_color_override("font_color", color)
-	l.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.45))
+	l.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.50))
 	l.add_theme_constant_override("shadow_offset_x", 2)
 	l.add_theme_constant_override("shadow_offset_y", 2)
 	parent.add_child(l)
@@ -793,7 +536,6 @@ func style_box(color: Color, radius: int, border := Color(0, 0, 0, 0), border_w 
 
 
 func style_box_3d(color: Color, radius: int, rim: Color) -> StyleBoxFlat:
-	# Heavy 3D bevel: rim outline + thick darker bottom lip via shadow.
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = color
 	sb.corner_radius_top_left = radius
@@ -806,24 +548,43 @@ func style_box_3d(color: Color, radius: int, rim: Color) -> StyleBoxFlat:
 	sb.border_width_top = 2
 	sb.border_width_bottom = 2
 	sb.shadow_color = color.darkened(0.55)
-	sb.shadow_size = 1
-	sb.shadow_offset = Vector2(0, 8)
+	sb.shadow_size = 2
+	sb.shadow_offset = Vector2(0, 7)
 	return sb
 
 
-func make_button(parent: Control, text: String, pos: Vector2, size: Vector2, color: Color, callback: Callable, font_size := 34, burst := false) -> Button:
+func _add_gloss_overlay(ctrl: Control, sz: Vector2, radius := 18) -> void:
+	var gloss := Panel.new()
+	gloss.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	gloss.position = Vector2(4, 3)
+	gloss.size = Vector2(sz.x - 8, sz.y - 6)
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(1, 1, 1, 0.16)
+	sb.corner_radius_top_left = radius
+	sb.corner_radius_top_right = radius
+	sb.corner_radius_bottom_left = radius
+	sb.corner_radius_bottom_right = radius
+	gloss.add_theme_stylebox_override("panel", sb)
+	if _gloss_shader:
+		var mat := ShaderMaterial.new()
+		mat.shader = _gloss_shader
+		gloss.material = mat
+	ctrl.add_child(gloss)
+
+
+func make_button(parent: Control, text: String, pos: Vector2, sz: Vector2, color: Color, callback: Callable, font_size := 34, burst := false) -> Button:
 	var b := Button.new()
 	b.text = text
 	b.position = pos
-	b.size = size
-	b.pivot_offset = size / 2.0
+	b.size = sz
+	b.pivot_offset = sz / 2.0
 	b.set_meta("home_y", pos.y)
 	var rim: Color = theme()["rim"]
 	b.add_theme_font_size_override("font_size", font_size)
 	b.add_theme_color_override("font_color", Color.WHITE)
 	b.add_theme_color_override("font_hover_color", Color.WHITE)
 	b.add_theme_color_override("font_pressed_color", Color.WHITE)
-	b.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.55))
+	b.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.60))
 	b.add_theme_constant_override("shadow_offset_x", 0)
 	b.add_theme_constant_override("shadow_offset_y", 2)
 	b.add_theme_stylebox_override("normal", style_box_3d(color, 20, rim))
@@ -833,19 +594,7 @@ func make_button(parent: Control, text: String, pos: Vector2, size: Vector2, col
 	b.add_theme_stylebox_override("pressed", pressed_sb)
 	b.add_theme_stylebox_override("disabled", style_box_3d(color.darkened(0.25), 20, rim.darkened(0.3)))
 	b.add_theme_stylebox_override("focus", style_box(Color(0, 0, 0, 0), 20))
-	# Top specular gloss band.
-	var gloss := Panel.new()
-	gloss.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	gloss.position = Vector2(7, 4)
-	gloss.size = Vector2(size.x - 14, size.y * 0.42)
-	var gloss_sb := StyleBoxFlat.new()
-	gloss_sb.bg_color = Color(1, 1, 1, 0.26)
-	gloss_sb.corner_radius_top_left = 16
-	gloss_sb.corner_radius_top_right = 16
-	gloss_sb.corner_radius_bottom_left = 30
-	gloss_sb.corner_radius_bottom_right = 30
-	gloss.add_theme_stylebox_override("panel", gloss_sb)
-	b.add_child(gloss)
+	_add_gloss_overlay(b, sz, 18)
 	b.pressed.connect(func() -> void:
 		play_sound("click")
 		if burst:
@@ -855,7 +604,7 @@ func make_button(parent: Control, text: String, pos: Vector2, size: Vector2, col
 	b.button_down.connect(func() -> void:
 		var tw := create_tween()
 		tw.set_parallel(true)
-		tw.tween_property(b, "position:y", float(b.get_meta("home_y")) + 6.0, 0.07)
+		tw.tween_property(b, "position:y", float(b.get_meta("home_y")) + 5.0, 0.07)
 		tw.tween_property(b, "scale", Vector2(0.985, 0.97), 0.07)
 	)
 	b.button_up.connect(func() -> void:
@@ -883,50 +632,52 @@ func _press_burst(b: Button) -> void:
 	p.scale_amount_max = 5.0
 	p.color = theme()["particle"]
 	p.z_index = 80
-	p.position = b.global_position + b.size / 2.0
-	add_child(p)
+	var local_center := (b.global_position - stage.position) / maxf(stage.scale.x, 0.01) + b.size / 2.0
+	p.position = local_center
+	stage.add_child(p)
 	p.restart()
 	get_tree().create_timer(0.8).timeout.connect(p.queue_free)
 
 
-func make_hud_pill(parent: Control, pos: Vector2, size: Vector2) -> Panel:
+func make_hud_pill(parent: Control, pos: Vector2, sz: Vector2) -> Panel:
 	var th := theme()
 	var pill := Panel.new()
 	pill.position = pos
-	pill.size = size
-	var sb := style_box_3d(th["hud_bg"], int(size.y / 2.0), th["rim"])
+	pill.size = sz
+	var sb := style_box_3d(th["hud_bg"], int(sz.y / 2.0), th["rim"])
 	sb.shadow_offset = Vector2(0, 4)
 	pill.add_theme_stylebox_override("panel", sb)
 	parent.add_child(pill)
 	var hi := Panel.new()
 	hi.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hi.position = Vector2(10, 3)
-	hi.size = Vector2(size.x - 20, size.y * 0.36)
+	hi.size = Vector2(sz.x - 20, sz.y * 0.34)
 	var hi_sb := StyleBoxFlat.new()
 	hi_sb.bg_color = Color(1, 1, 1, 0.14)
-	hi_sb.corner_radius_top_left = int(size.y / 2.0)
-	hi_sb.corner_radius_top_right = int(size.y / 2.0)
+	hi_sb.corner_radius_top_left = int(sz.y / 2.0)
+	hi_sb.corner_radius_top_right = int(sz.y / 2.0)
 	hi_sb.corner_radius_bottom_left = 24
 	hi_sb.corner_radius_bottom_right = 24
 	hi.add_theme_stylebox_override("panel", hi_sb)
 	pill.add_child(hi)
 	return pill
 
-func make_panel(parent: Control, pos: Vector2, size: Vector2, color: Color, radius := 24) -> Panel:
+
+func make_panel(parent: Control, pos: Vector2, sz: Vector2, color: Color, radius := 24) -> Panel:
 	var p := Panel.new()
 	p.position = pos
-	p.size = size
+	p.size = sz
 	p.add_theme_stylebox_override("panel", style_box(color, radius, Color(1, 1, 1, 0.35), 2))
 	parent.add_child(p)
 	return p
 
 
-func make_edit(parent: Control, text: String, pos: Vector2, size: Vector2, placeholder: String) -> LineEdit:
+func make_edit(parent: Control, text: String, pos: Vector2, sz: Vector2, placeholder: String) -> LineEdit:
 	var e := LineEdit.new()
 	e.text = text
 	e.placeholder_text = placeholder
 	e.position = pos
-	e.size = size
+	e.size = sz
 	e.add_theme_font_size_override("font_size", 30)
 	var sb_n := style_box(Color(1, 1, 1, 0.92), 16)
 	sb_n.content_margin_left = 18
@@ -941,9 +692,10 @@ func make_edit(parent: Control, text: String, pos: Vector2, size: Vector2, place
 
 func new_screen(name: String) -> Control:
 	var c := Control.new()
-	c.set_anchors_preset(Control.PRESET_FULL_RECT)
+	c.position = Vector2.ZERO
+	c.size = Vector2(720, 1280)
 	c.visible = false
-	add_child(c)
+	stage.add_child(c)
 	screens[name] = c
 	return c
 
@@ -954,18 +706,18 @@ func show_screen(name: String) -> void:
 	current_screen = name
 	var c: Control = screens[name]
 	c.modulate = Color(1, 1, 1, 0)
-	c.position.x = 40
+	c.position.x = 36
 	var tw := create_tween()
 	tw.set_parallel(true)
-	tw.tween_property(c, "modulate:a", 1.0, 0.28)
-	tw.tween_property(c, "position:x", 0.0, 0.28).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tw.tween_property(c, "modulate:a", 1.0, 0.25)
+	tw.tween_property(c, "position:x", 0.0, 0.25).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	queue_redraw()
 	_play_music()
 
 
 func toast(text: String) -> void:
 	if toast_label == null:
-		toast_label = make_label(self, "", Vector2(60, 1180), 28, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 600)
+		toast_label = make_label(stage, "", Vector2(60, 1170), 28, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 600)
 		toast_label.z_index = 100
 	toast_label.text = text
 	toast_label.modulate.a = 1.0
@@ -973,64 +725,25 @@ func toast(text: String) -> void:
 	tw.tween_interval(2.2)
 	tw.tween_property(toast_label, "modulate:a", 0.0, 0.5)
 
+
 # ------------------------------------------------------------- title / vibe
 
-func draw_title(tv: Control) -> void:
+func draw_title_text(tv: Control) -> void:
 	var th := theme()
 	var font := ThemeDB.fallback_font
-	var now := Time.get_ticks_msec() / 1000.0
 	var cx := tv.size.x / 2.0
-	# Golden crown emblem with idle bobbing.
-	var bob := sin(now * 2.1) * 6.0
-	var cy := 52.0 + bob
-	var tilt := sin(now * 2.1) * 0.045
-	var crown_pts := [
-		Vector2(-62, 26), Vector2(-74, -26), Vector2(-34, 2), Vector2(0, -40),
-		Vector2(34, 2), Vector2(74, -26), Vector2(62, 26),
-	]
-	for pass_i in range(3):
-		var pts := PackedVector2Array()
-		var grow: float = [1.10, 1.0, 0.86][pass_i]
-		var cols := [Color(0.45, 0.26, 0.02), Color(0.96, 0.62, 0.04), Color(0.99, 0.85, 0.25)]
-		for v in crown_pts:
-			pts.append(Vector2(cx, cy) + v.rotated(tilt) * grow + Vector2(0, 5.0 if pass_i == 0 else 0.0))
-		tv.draw_colored_polygon(pts, cols[pass_i])
-	# Crown base band + tip orbs + ruby gem.
-	var band := Rect2(cx - 62, cy + 28, 124, 17)
-	tv.draw_style_box(style_box(Color(0.85, 0.52, 0.03), 8, Color(0.99, 0.94, 0.54), 2), band)
-	tv.draw_rect(Rect2(band.position + Vector2(6, 3), Vector2(band.size.x - 12, 5)), Color(1, 1, 1, 0.35))
-	for tip in [Vector2(-74, -30), Vector2(0, -45), Vector2(74, -30)]:
-		var tp: Vector2 = Vector2(cx, cy) + tip.rotated(tilt)
-		tv.draw_circle(tp + Vector2(0, 3), 8, Color(0, 0, 0, 0.30))
-		tv.draw_circle(tp, 8, Color(0.99, 0.88, 0.28))
-		tv.draw_circle(tp + Vector2(-2.5, -2.5), 3, Color.WHITE)
-	var gem_c := Vector2(cx, cy + 6)
-	tv.draw_colored_polygon(PackedVector2Array([
-		gem_c + Vector2(0, -15), gem_c + Vector2(11, 0), gem_c + Vector2(0, 15), gem_c + Vector2(-11, 0),
-	]), Color(0.96, 0.25, 0.37))
-	tv.draw_circle(gem_c + Vector2(-3, -5), 3, Color(1, 1, 1, 0.85))
-	# SYBER in gold gradient-look (layered offsets), LUDO white 3D extrude.
-	_draw_extruded_text(tv, font, "SYBER", Vector2(cx, 168), 88, th["title_top"], th["title_bottom"])
-	_draw_extruded_text(tv, font, "LUDO", Vector2(cx, 262), 112, Color.WHITE, Color(0.39, 0.45, 0.55))
-	# Periodic shine sweep across the title block.
-	var sweep := fmod(now, 4.5) / 4.5
-	if sweep < 0.28:
-		var sx := lerpf(-140.0, tv.size.x + 140.0, sweep / 0.28)
-		tv.draw_colored_polygon(PackedVector2Array([
-			Vector2(sx - 46, 78), Vector2(sx + 10, 78), Vector2(sx - 40, 272), Vector2(sx - 96, 272),
-		]), Color(1, 1, 1, 0.10))
-	var sub := "★  King Style Board Game  ★"
-	var sub_w := font.get_string_size(sub, HORIZONTAL_ALIGNMENT_LEFT, -1, 29).x
-	tv.draw_string(font, Vector2(cx - sub_w / 2.0, 300), sub, HORIZONTAL_ALIGNMENT_LEFT, -1, 29, th["accent"])
+	_draw_extruded_text(tv, font, "SYBER", Vector2(cx, 82), 84, th["title_top"], th["title_bottom"])
+	_draw_extruded_text(tv, font, "LUDO", Vector2(cx, 174), 108, Color.WHITE, Color(0.42, 0.48, 0.60))
+	var sub := "3D ROYALE EDITION"
+	var sub_w := font.get_string_size(sub, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x
+	tv.draw_string(font, Vector2(cx - sub_w / 2.0, 208), sub, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, th["accent"])
 
 
 func _draw_extruded_text(tv: Control, font: Font, text: String, center_baseline: Vector2, font_size: int, top_col: Color, bottom_col: Color) -> void:
 	var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
 	var x := center_baseline.x - w / 2.0
-	# Dark extrude stack.
-	for i in range(7, 0, -1):
-		tv.draw_string(font, Vector2(x, center_baseline.y + i * 1.6), text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Color(0.05, 0.04, 0.12, 0.9))
-	# Gradient-look layers, bottom colour up to top highlight.
+	for i in range(8, 0, -1):
+		tv.draw_string(font, Vector2(x, center_baseline.y + i * 1.6), text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Color(0.04, 0.03, 0.10, 0.92))
 	for i in range(5, -1, -1):
 		var c := bottom_col.lerp(top_col, 1.0 - float(i) / 5.0)
 		tv.draw_string(font, Vector2(x, center_baseline.y - i * 1.1), text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, c)
@@ -1039,18 +752,18 @@ func _draw_extruded_text(tv: Control, font: Font, text: String, center_baseline:
 
 func _build_vibe_card() -> void:
 	vibe_card = Panel.new()
-	vibe_card.position = Vector2(60, 112)
-	vibe_card.size = Vector2(600, 92)
+	vibe_card.position = Vector2(60, 108)
+	vibe_card.size = Vector2(600, 82)
 	vibe_card.z_index = 120
 	vibe_card.visible = false
-	var sb := style_box_3d(Color(0.09, 0.06, 0.24, 0.96), 20, theme()["rim"])
+	var sb := style_box_3d(Color(0.08, 0.06, 0.22, 0.96), 20, theme()["rim"])
 	sb.shadow_offset = Vector2(0, 5)
 	vibe_card.add_theme_stylebox_override("panel", sb)
-	add_child(vibe_card)
-	make_icon(vibe_card, "crown", Vector2(14, 18), Vector2(64, 56))
-	vibe_card_label = make_label(vibe_card, "", Vector2(92, 14), 28, Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT, 490)
+	stage.add_child(vibe_card)
+	make_tex_icon(vibe_card, "crown", Vector2(14, 13), Vector2(56, 56))
+	vibe_card_label = make_label(vibe_card, "", Vector2(82, 12), 26, Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT, 500)
 	vibe_card_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	vibe_card_label.size = Vector2(490, 68)
+	vibe_card_label.size = Vector2(500, 60)
 
 
 func vibe_toast(msg: String) -> void:
@@ -1062,14 +775,15 @@ func vibe_toast(msg: String) -> void:
 	vibe_card.visible = true
 	if vibe_tween and vibe_tween.is_valid():
 		vibe_tween.kill()
-	vibe_card.position = Vector2(60, 92)
+	# Never block gameplay corner HUDs or dice tray when on game screen.
+	var target_y := 994.0 if current_screen == "game" else 108.0
+	vibe_card.position = Vector2(60, target_y - 16.0)
 	vibe_card.modulate.a = 0.0
 	vibe_tween = create_tween()
-	vibe_tween.set_parallel(true)
-	vibe_tween.tween_property(vibe_card, "position:y", 112.0, 0.32).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	vibe_tween.tween_property(vibe_card, "modulate:a", 1.0, 0.25)
-	vibe_tween.chain().tween_interval(2.6)
-	vibe_tween.tween_property(vibe_card, "modulate:a", 0.0, 0.45)
+	vibe_tween.tween_property(vibe_card, "position:y", target_y, 0.28).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	vibe_tween.parallel().tween_property(vibe_card, "modulate:a", 1.0, 0.22)
+	vibe_tween.tween_interval(2.5)
+	vibe_tween.tween_property(vibe_card, "modulate:a", 0.0, 0.42)
 	vibe_tween.tween_callback(func() -> void: vibe_card.visible = false)
 
 
@@ -1105,19 +819,20 @@ func _build_screens() -> void:
 
 func _build_coming_soon_overlay() -> void:
 	coming_soon_overlay = Control.new()
-	coming_soon_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	coming_soon_overlay.position = Vector2.ZERO
+	coming_soon_overlay.size = Vector2(720, 1280)
 	coming_soon_overlay.visible = false
 	coming_soon_overlay.z_index = 90
-	add_child(coming_soon_overlay)
+	stage.add_child(coming_soon_overlay)
 	var dim := ColorRect.new()
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	dim.color = Color(0, 0, 0, 0.62)
 	coming_soon_overlay.add_child(dim)
-	make_panel(coming_soon_overlay, Vector2(80, 430), Vector2(560, 400), Color(0.16, 0.14, 0.34, 0.98), 30)
-	make_icon(coming_soon_overlay, "lock", Vector2(305, 450), Vector2(110, 100))
-	make_label(coming_soon_overlay, "Coming Soon", Vector2(80, 545), 52, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 560)
-	make_label(coming_soon_overlay, "Offline Mode Active\nVS Computer aur Local khelein!", Vector2(80, 615), 30, Color(1, 1, 1, 0.85), HORIZONTAL_ALIGNMENT_CENTER, 560)
-	make_button(coming_soon_overlay, "OK", Vector2(220, 720), Vector2(280, 80), Color(0.20, 0.78, 0.45), func() -> void: coming_soon_overlay.visible = false, 36)
+	make_panel(coming_soon_overlay, Vector2(80, 420), Vector2(560, 410), Color(0.14, 0.12, 0.32, 0.98), 30)
+	make_tex_icon(coming_soon_overlay, "lock", Vector2(315, 444), Vector2(90, 90))
+	make_label(coming_soon_overlay, "Coming Soon", Vector2(80, 545), 50, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 560)
+	make_label(coming_soon_overlay, "Offline Mode Active\nVS Computer aur Local khelein!", Vector2(80, 618), 30, Color(1, 1, 1, 0.85), HORIZONTAL_ALIGNMENT_CENTER, 560)
+	make_button(coming_soon_overlay, "OK", Vector2(220, 725), Vector2(280, 80), Color(0.20, 0.78, 0.45), func() -> void: coming_soon_overlay.visible = false, 36)
 
 
 func show_coming_soon() -> void:
@@ -1132,83 +847,108 @@ func show_coming_soon() -> void:
 func _build_home() -> void:
 	var s := new_screen("home")
 	var th := theme()
-	# Top HUD: avatar+name/level, coins, gems, settings/rules icon buttons.
-	make_hud_pill(s, Vector2(16, 20), Vector2(226, 72))
-	make_icon(s, "avatar", Vector2(24, 24), Vector2(64, 64))
-	home_profile_label = make_label(s, "", Vector2(92, 38), 24, th["text"], HORIZONTAL_ALIGNMENT_LEFT, 145)
-	home_profile_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	make_hud_pill(s, Vector2(252, 20), Vector2(150, 72))
-	make_icon(s, "coin", Vector2(260, 32), Vector2(48, 48))
-	home_coins_label = make_label(s, "", Vector2(310, 38), 29, th["accent"], HORIZONTAL_ALIGNMENT_LEFT, 90)
-	make_hud_pill(s, Vector2(412, 20), Vector2(132, 72))
-	make_icon(s, "gem", Vector2(418, 32), Vector2(48, 48))
-	home_gems_label = make_label(s, "", Vector2(466, 38), 29, Color(0.55, 0.9, 1.0), HORIZONTAL_ALIGNMENT_LEFT, 76)
-	var gear_btn := make_button(s, "", Vector2(554, 20), Vector2(72, 72), Color(0.16, 0.22, 0.42),
+
+	# Top HUD: Avatar + Name/Lv, Coins, Gems, Settings, Rules.
+	make_hud_pill(s, Vector2(16, 20), Vector2(230, 72))
+	make_tex_icon(s, "avatar_0", Vector2(24, 26), Vector2(60, 60))
+	home_profile_label = make_label(s, "", Vector2(90, 38), 23, th["text"], HORIZONTAL_ALIGNMENT_LEFT, 150)
+
+	make_hud_pill(s, Vector2(254, 20), Vector2(150, 72))
+	make_tex_icon(s, "coin", Vector2(262, 32), Vector2(48, 48))
+	home_coins_label = make_label(s, "", Vector2(312, 37), 28, th["accent"], HORIZONTAL_ALIGNMENT_LEFT, 88)
+
+	make_hud_pill(s, Vector2(412, 20), Vector2(134, 72))
+	make_tex_icon(s, "gem", Vector2(420, 32), Vector2(48, 48))
+	home_gems_label = make_label(s, "", Vector2(470, 37), 28, Color(0.55, 0.9, 1.0), HORIZONTAL_ALIGNMENT_LEFT, 72)
+
+	var gear_btn := make_button(s, "", Vector2(556, 20), Vector2(70, 70), Color(0.14, 0.20, 0.40),
 		func() -> void: open_settings(), 24, true)
-	make_icon(gear_btn, "gear", Vector2(10, 10), Vector2(52, 52))
-	var rules_btn := make_button(s, "", Vector2(634, 20), Vector2(72, 72), Color(0.16, 0.22, 0.42),
+	make_tex_icon(gear_btn, "settings", Vector2(11, 11), Vector2(48, 48))
+	var rules_btn := make_button(s, "", Vector2(634, 20), Vector2(70, 70), Color(0.14, 0.20, 0.40),
 		func() -> void: show_screen("help"), 24, true)
-	make_icon(rules_btn, "rules", Vector2(10, 10), Vector2(52, 52))
+	make_tex_icon(rules_btn, "rules", Vector2(11, 11), Vector2(48, 48))
 
-	# Hero emblem + offline pill.
-	var title := TitleView.new()
+	# Live 3D Crown + Pawns + Dice showcase behind extruded SYBER LUDO logo.
+	var hero3d := Ludo3D.Hero3DView.new()
+	hero3d.game = self
+	hero3d.position = Vector2(20, 90)
+	hero3d.size = Vector2(680, 300)
+	s.add_child(hero3d)
+
+	var title := TitleTextView.new()
 	title.game = self
-	title.position = Vector2(20, 96)
-	title.size = Vector2(680, 300)
+	title.position = Vector2(20, 198)
+	title.size = Vector2(680, 212)
 	s.add_child(title)
-	var off_pill := make_hud_pill(s, Vector2(235, 398), Vector2(250, 46))
-	make_label(off_pill, "OFFLINE MODE ACTIVE", Vector2(0, 8), 22, Color(0.45, 1.0, 0.6), HORIZONTAL_ALIGNMENT_CENTER, 250)
 
-	# 2x2 glossy mode cards.
+	var off_pill := make_hud_pill(s, Vector2(230, 404), Vector2(260, 44))
+	make_label(off_pill, "OFFLINE MODE ACTIVE", Vector2(0, 7), 21, Color(0.45, 1.0, 0.62), HORIZONTAL_ALIGNMENT_CENTER, 260)
+
+	# 2x2 Glossy Mode Cards.
 	var cards := [
-		["VS COMPUTER", "bot", Color(0.48, 0.22, 0.78), "Ajao yaar, Bot ko aaj board pe hara dete hain!", func() -> void: open_setup("computer"), false],
-		["PASS N PLAY", "board", Color(0.94, 0.55, 0.06), "Doston ke sath Pass & Play ka maza hi alag hai!", func() -> void: open_setup("local"), false],
-		["ONLINE", "globe", Color(0.05, 0.45, 0.85), "Online jald aa raha hai, abhi offline raaj karo!", func() -> void: show_coming_soon(), true],
-		["PRIVATE / JOIN", "shield", Color(0.06, 0.62, 0.34), "Private room jald khulega, squad tayyar rakho!", func() -> void: show_coming_soon(), true],
+		["VS COMPUTER", "bot", Color(0.46, 0.20, 0.78), "Ajao yaar, Bot ko aaj board pe hara dete hain!", func() -> void: open_setup("computer"), false],
+		["PASS N PLAY", "board", Color(0.92, 0.52, 0.06), "Doston ke sath Pass & Play ka maza hi alag hai!", func() -> void: open_setup("local"), false],
+		["ONLINE", "globe", Color(0.06, 0.44, 0.84), "Online jald aa raha hai, abhi offline raaj karo!", func() -> void: show_coming_soon(), true],
+		["PRIVATE / JOIN", "friends", Color(0.06, 0.58, 0.34), "Private room jald khulega, squad tayyar rakho!", func() -> void: show_coming_soon(), true],
 	]
 	for i in range(4):
 		var card: Array = cards[i]
-		var pos := Vector2(36 + (i % 2) * 338, 462 + (i / 2) * 212)
+		var pos := Vector2(36 + (i % 2) * 336, 464 + (i / 2) * 212)
 		var vibe_line: String = card[3]
 		var action: Callable = card[4]
-		var btn := make_button(s, "\n\n\n" + str(card[0]), pos, Vector2(322, 196), card[2], func() -> void:
+		var btn := make_button(s, "", pos, Vector2(320, 194), card[2], func() -> void:
 			vibe_toast(vibe_line)
 			action.call()
-		, 33, true)
-		make_icon(btn, str(card[1]), Vector2(113, 8), Vector2(96, 86))
+		, 32, true)
+		make_tex_icon(btn, str(card[1]), Vector2(114, 16), Vector2(92, 92))
+		make_label(btn, str(card[0]), Vector2(8, 122), 30, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 304)
 		if card[5]:
-			make_icon(btn, "lock", Vector2(258, 12), Vector2(52, 48))
-			var soon := make_label(btn, "COMING SOON", Vector2(176, 152), 19, Color(1, 0.9, 0.4), HORIZONTAL_ALIGNMENT_RIGHT, 132)
+			var badge := make_panel(btn, Vector2(174, 10), Vector2(136, 34), Color(0.08, 0.10, 0.24, 0.88), 14)
+			badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			make_tex_icon(badge, "lock", Vector2(8, 5), Vector2(24, 24))
+			make_label(badge, "SOON", Vector2(34, 4), 19, Color(1, 0.88, 0.35), HORIZONTAL_ALIGNMENT_LEFT, 96)
 
-	# Daily bonus + spin wheel row.
-	daily_button = make_button(s, "", Vector2(36, 902), Vector2(322, 92), Color(0.05, 0.55, 0.72),
-		func() -> void: claim_daily_bonus(), 27, true)
-	make_icon(daily_button, "gift", Vector2(16, 16), Vector2(62, 62))
-	spin_button = make_button(s, "", Vector2(374, 902), Vector2(322, 92), Color(0.68, 0.16, 0.72),
-		func() -> void: spin_wheel(), 27, true)
-	make_icon(spin_button, "wheel", Vector2(16, 12), Vector2(70, 70))
+	# Daily Bonus + Spin Wheel row.
+	daily_button = make_button(s, "", Vector2(36, 902), Vector2(320, 92), Color(0.05, 0.52, 0.72),
+		func() -> void: claim_daily_bonus(), 25, true)
+	make_tex_icon(daily_button, "gift", Vector2(14, 14), Vector2(64, 64))
+	var d_lbl := make_label(daily_button, "", Vector2(86, 12), 23, Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT, 224)
+	d_lbl.size = Vector2(224, 68)
+	daily_button.set_meta("lbl", d_lbl)
 
-	make_label(s, "Godot Engine Edition • v3.4 • Offline", Vector2(20, 1014), 23, Color(1, 1, 1, 0.65))
+	spin_button = make_button(s, "", Vector2(372, 902), Vector2(320, 92), Color(0.64, 0.16, 0.70),
+		func() -> void: spin_wheel(), 25, true)
+	make_tex_icon(spin_button, "wheel", Vector2(14, 14), Vector2(64, 64))
+	var s_lbl := make_label(spin_button, "", Vector2(86, 12), 23, Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT, 224)
+	s_lbl.size = Vector2(224, 68)
+	spin_button.set_meta("lbl", s_lbl)
+
+	make_label(s, "3D Ludo Royale Edition • v4.0 • Offline", Vector2(20, 1016), 22, Color(1, 1, 1, 0.65))
 	_build_dock(s, "HOME")
 
 
 func _build_dock(parent: Control, active_tab: String) -> void:
-	var dock := make_panel(parent, Vector2(0, 1164), Vector2(720, 116), Color(0.05, 0.09, 0.24, 0.97), 0)
+	var dock := make_panel(parent, Vector2(0, 1162), Vector2(720, 118), Color(0.04, 0.08, 0.22, 0.97), 0)
 	var tabs := [
-		["SHOP", "cart", func() -> void: open_shop("tokens")],
-		["THEMES", "palette", func() -> void: open_shop("themes")],
-		["HOME", "castle", func() -> void: show_screen("home")],
+		["SHOP", "shop", func() -> void: open_shop("tokens")],
+		["THEMES", "themes", func() -> void: open_shop("themes")],
+		["HOME", "home", func() -> void: show_screen("home")],
 		["RULES", "rules", func() -> void: show_screen("help")],
-		["SETTINGS", "gear", func() -> void: open_settings()],
+		["SETTINGS", "settings", func() -> void: open_settings()],
 	]
 	for i in range(5):
 		var tab: Array = tabs[i]
 		var is_active: bool = str(tab[0]) == active_tab
 		var action: Callable = tab[2]
-		var btn := make_button(dock, "\n" + str(tab[0]), Vector2(i * 144 + 4, 8), Vector2(136, 100),
-			Color(0.85, 0.58, 0.08) if is_active else Color(0.10, 0.16, 0.36),
-			func() -> void: action.call(), 21)
-		make_icon(btn, str(tab[1]), Vector2(42, 4), Vector2(52, 48))
+		var btn := make_button(dock, "", Vector2(i * 144 + 4, 8), Vector2(136, 102),
+			Color(0.84, 0.56, 0.08) if is_active else Color(0.10, 0.16, 0.36),
+			func() -> void: action.call(), 20)
+		if is_active:
+			# Dark high-contrast circle backing so icons stay crisp on gold active tab.
+			var bg := make_panel(btn, Vector2(40, 6), Vector2(56, 56), Color(0.07, 0.10, 0.24, 0.85), 28)
+			bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		make_tex_icon(btn, str(tab[1]), Vector2(44, 10), Vector2(48, 48))
+		make_label(btn, str(tab[0]), Vector2(4, 64), 20, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 128)
 
 
 func _cooldown_text(last_unix: int) -> String:
@@ -1260,19 +1000,45 @@ func spin_wheel() -> void:
 	)
 
 
+func draw_spin_wheel(c: Control) -> void:
+	var th := theme()
+	var gold: Color = th["frame_gold"]
+	var ctr := c.size / 2.0
+	var r := minf(c.size.x, c.size.y) * 0.44
+	var cols := [Color(0.90, 0.22, 0.27), Color(0.96, 0.62, 0.04), Color(0.95, 0.85, 0.15),
+		Color(0.18, 0.80, 0.44), Color(0.13, 0.83, 0.93), Color(0.58, 0.20, 0.92)]
+	for i in range(6):
+		var a0 := spin_angle + i * TAU / 6.0
+		var pts := PackedVector2Array([ctr])
+		for j in range(13):
+			var a := a0 + j * (TAU / 6.0) / 12.0
+			pts.append(ctr + Vector2(cos(a), sin(a)) * r)
+		c.draw_colored_polygon(pts, cols[i])
+	c.draw_arc(ctr, r, 0, TAU, 64, gold, 8.0)
+	c.draw_circle(ctr, r * 0.26, gold)
+	c.draw_circle(ctr, r * 0.14, Color.WHITE)
+	c.draw_colored_polygon(PackedVector2Array([ctr + Vector2(-18, -r - 18),
+		ctr + Vector2(18, -r - 18), ctr + Vector2(0, -r + 16)]), Color(0.90, 0.16, 0.28))
+
+
 func _build_spin_overlay() -> void:
 	spin_overlay = Control.new()
-	spin_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	spin_overlay.position = Vector2.ZERO
+	spin_overlay.size = Vector2(720, 1280)
 	spin_overlay.visible = false
 	spin_overlay.z_index = 95
-	add_child(spin_overlay)
+	stage.add_child(spin_overlay)
 	var dim := ColorRect.new()
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	dim.color = Color(0, 0, 0, 0.66)
 	spin_overlay.add_child(dim)
 	make_panel(spin_overlay, Vector2(90, 300), Vector2(540, 620), Color(0.13, 0.10, 0.34, 0.98), 32)
 	make_label(spin_overlay, "SPIN WHEEL", Vector2(90, 330), 48, Color(1, 0.88, 0.35), HORIZONTAL_ALIGNMENT_CENTER, 540)
-	spin_wheel_view = make_icon(spin_overlay, "wheel", Vector2(160, 410), Vector2(400, 400))
+	spin_wheel_view = SpinWheelView.new()
+	spin_wheel_view.game = self
+	spin_wheel_view.position = Vector2(160, 405)
+	spin_wheel_view.size = Vector2(400, 400)
+	spin_overlay.add_child(spin_wheel_view)
 	make_button(spin_overlay, "Collect", Vector2(210, 820), Vector2(300, 80), Color(0.20, 0.78, 0.45),
 		func() -> void: spin_overlay.visible = false, 36)
 
@@ -1285,12 +1051,16 @@ func _update_home() -> void:
 		home_coins_label.text = str(coins)
 	if home_gems_label:
 		home_gems_label.text = str(gems)
-	if daily_button:
+	if shop_coins_label:
+		shop_coins_label.text = str(coins)
+	if shop_gems_label:
+		shop_gems_label.text = str(gems)
+	if daily_button and daily_button.has_meta("lbl"):
 		var wait := _cooldown_text(last_daily_unix)
-		daily_button.text = "    DAILY BONUS\n    " + ("+100 coins" if wait == "" else "Wait " + wait)
-	if spin_button:
+		(daily_button.get_meta("lbl") as Label).text = "DAILY BONUS\n" + ("+100 coins" if wait == "" else "Wait " + wait)
+	if spin_button and spin_button.has_meta("lbl"):
 		var wait2 := _cooldown_text(last_spin_unix)
-		spin_button.text = "    SPIN WHEEL\n    " + ("Free spin" if wait2 == "" else "Wait " + wait2)
+		(spin_button.get_meta("lbl") as Label).text = "SPIN WHEEL\n" + ("Free spin" if wait2 == "" else "Wait " + wait2)
 	if game_coins_label:
 		game_coins_label.text = str(coins)
 	if game_gems_label:
@@ -1302,21 +1072,28 @@ func _update_home() -> void:
 func _build_shop() -> void:
 	var s := new_screen("shop")
 	var th := theme()
-	var back := make_button(s, "<", Vector2(20, 20), Vector2(72, 72), Color(0.16, 0.22, 0.42),
-		func() -> void: show_screen("home"), 40, true)
-	make_label(s, "ROYAL SHOP", Vector2(110, 26), 50, th["accent"], HORIZONTAL_ALIGNMENT_CENTER, 400)
-	make_hud_pill(s, Vector2(516, 16), Vector2(188, 62))
-	make_icon(s, "coin", Vector2(524, 24), Vector2(46, 46))
-	make_icon(s, "gem", Vector2(620, 24), Vector2(46, 46))
-	shop_wallet_label = make_label(s, "", Vector2(440, 84), 24, Color.WHITE, HORIZONTAL_ALIGNMENT_RIGHT, 264)
+	var back := make_button(s, "", Vector2(16, 20), Vector2(70, 70), Color(0.14, 0.20, 0.40),
+		func() -> void: show_screen("home"), 32, true)
+	make_tex_icon(back, "back", Vector2(13, 13), Vector2(44, 44))
+	make_label(s, "ROYAL SHOP", Vector2(94, 24), 44, th["accent"], HORIZONTAL_ALIGNMENT_LEFT, 310)
+
+	make_hud_pill(s, Vector2(408, 20), Vector2(154, 70))
+	make_tex_icon(s, "coin", Vector2(416, 31), Vector2(46, 46))
+	shop_coins_label = make_label(s, str(coins), Vector2(466, 36), 27, th["accent"], HORIZONTAL_ALIGNMENT_LEFT, 90)
+
+	make_hud_pill(s, Vector2(570, 20), Vector2(134, 70))
+	make_tex_icon(s, "gem", Vector2(578, 31), Vector2(46, 46))
+	shop_gems_label = make_label(s, str(gems), Vector2(626, 36), 27, Color(0.55, 0.9, 1.0), HORIZONTAL_ALIGNMENT_LEFT, 72)
+
 	var tabs := [["tokens", "TOKENS"], ["themes", "BOARDS"], ["dice", "DICE"]]
 	for i in range(3):
 		var key: String = tabs[i][0]
-		var b := make_button(s, tabs[i][1], Vector2(36 + i * 222, 126), Vector2(210, 72),
-			Color(0.35, 0.22, 0.62), func() -> void: open_shop(key), 30, true)
+		var b := make_button(s, tabs[i][1], Vector2(36 + i * 222, 114), Vector2(206, 70),
+			Color(0.32, 0.20, 0.58), func() -> void: open_shop(key), 29, true)
 		shop_tab_buttons[key] = b
+
 	shop_grid = Control.new()
-	shop_grid.position = Vector2(0, 216)
+	shop_grid.position = Vector2(0, 204)
 	shop_grid.size = Vector2(720, 930)
 	s.add_child(shop_grid)
 	_build_dock(s, "SHOP")
@@ -1387,9 +1164,9 @@ func buy_or_equip(kind: String, item: Dictionary) -> void:
 	else:
 		_refresh_shop()
 		if board:
-			board.queue_redraw()
+			board.rebuild_board()
 		if dice_view:
-			dice_view.queue_redraw()
+			dice_view.rebuild_cube()
 
 
 func _refresh_shop() -> void:
@@ -1399,24 +1176,27 @@ func _refresh_shop() -> void:
 		var b: Button = shop_tab_buttons[key]
 		var selected: bool = key == shop_tab
 		b.add_theme_stylebox_override("normal",
-			style_box_3d(Color(0.85, 0.58, 0.08) if selected else Color(0.35, 0.22, 0.62), 20, theme()["rim"]))
-	if shop_wallet_label:
-		shop_wallet_label.text = "%d coins   %d gems" % [coins, gems]
+			style_box_3d(Color(0.84, 0.56, 0.08) if selected else Color(0.32, 0.20, 0.58), 20, theme()["rim"]))
+	_update_home()
 	for child in shop_grid.get_children():
 		child.queue_free()
 	var items := _shop_items()
 	for i in range(items.size()):
 		var item: Dictionary = items[i]
-		var pos := Vector2(36 + (i % 2) * 338, (i / 2) * 330)
-		var card := make_panel(shop_grid, pos, Vector2(322, 312), item["card"], 26)
-		make_label(card, str(item["rarity"]), Vector2(16, 10), 20, Color(1, 0.9, 0.45), HORIZONTAL_ALIGNMENT_LEFT, 200)
-		make_label(card, str(item["name"]).to_upper(), Vector2(10, 38), 30, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 302)
-		if shop_tab == "tokens":
-			make_icon(card, "token_preview", Vector2(26, 84), Vector2(270, 130), str(item["id"]))
-		elif shop_tab == "dice":
-			make_icon(card, "dice_preview", Vector2(86, 76), Vector2(150, 150), str(item["id"]))
-		else:
-			make_icon(card, "theme_preview", Vector2(86, 76), Vector2(150, 150), str(item["id"]))
+		var pos := Vector2(36 + (i % 2) * 336, (i / 2) * 330)
+		var card := make_panel(shop_grid, pos, Vector2(320, 312), item["card"], 26)
+		_add_gloss_overlay(card, Vector2(320, 312), 24)
+		make_label(card, str(item["rarity"]), Vector2(18, 12), 19, Color(1, 0.9, 0.45), HORIZONTAL_ALIGNMENT_LEFT, 200)
+		make_label(card, str(item["name"]).to_upper(), Vector2(10, 40), 28, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 300)
+
+		var preview := Ludo3D.ShopItem3DView.new()
+		preview.game = self
+		preview.kind = shop_tab
+		preview.style_id = str(item["id"])
+		preview.position = Vector2(30, 76)
+		preview.size = Vector2(260, 150)
+		card.add_child(preview)
+
 		var id: String = str(item["id"])
 		var btn_text := ""
 		var btn_color := Color(0.85, 0.58, 0.08)
@@ -1430,8 +1210,8 @@ func _refresh_shop() -> void:
 			btn_text = "%d %s" % [int(item["price"]), str(item["currency"])]
 		var kind := shop_tab
 		var captured := item
-		make_button(card, btn_text, Vector2(56, 232), Vector2(210, 64), btn_color,
-			func() -> void: buy_or_equip(kind, captured), 27, true)
+		make_button(card, btn_text, Vector2(54, 232), Vector2(212, 64), btn_color,
+			func() -> void: buy_or_equip(kind, captured), 26, true)
 
 
 func _build_setup() -> void:
@@ -1549,6 +1329,7 @@ func _build_settings() -> void:
 		theme_name = names[(names.find(theme_name) + 1) % names.size()]
 		settings_theme_label.text = theme_name
 		save_settings()
+		_update_bg_uniforms()
 		_rebuild_all()
 		open_settings()
 	, 30)
@@ -1590,6 +1371,8 @@ func _refresh_toggles() -> void:
 func _toggle_setting(key: String) -> void:
 	if key == "sound":
 		sound_on = not sound_on
+		if game_sound_icon:
+			game_sound_icon.texture = Ludo3D.load_tex("res://assets/ui/" + ("sound_on.png" if sound_on else "sound_off.png"))
 	elif key == "music":
 		music_on = not music_on
 		_play_music()
@@ -1606,13 +1389,13 @@ func _toggle_setting(key: String) -> void:
 
 
 func _rebuild_all() -> void:
-	# Theme change: rebuild screens with new colors, keep state.
 	var was := current_screen
 	for key in screens:
 		screens[key].queue_free()
 	screens.clear()
 	chips.clear()
 	chip_labels.clear()
+	chip_star_rows.clear()
 	hud_views.clear()
 	shop_tab_buttons.clear()
 	bubble_labels.clear()
@@ -1637,7 +1420,7 @@ func _build_help() -> void:
 	var s := new_screen("help")
 	var th := theme()
 	make_label(s, "How to Play", Vector2(20, 40), 54, th["text"])
-	var rules := """Roll a 6Roll a 6 to bring a token out of base.
+	var rules := """Roll a 6 to bring a token out of base.
 
 Move tokens around the board to your
      home column, then exact roll to finish.
@@ -1686,42 +1469,64 @@ func _build_lobby() -> void:
 			return
 		start_join_room(code)
 	, 42)
-	make_button(j, "← Back", Vector2(110, 590), Vector2(500, 84), Color(0.30, 0.32, 0.45), func() -> void: show_screen("home"), 32)
+	make_button(j, "Back", Vector2(110, 590), Vector2(500, 84), Color(0.30, 0.32, 0.45), func() -> void: show_screen("home"), 32)
+
+
+func draw_hud(c: Control, seat: int) -> void:
+	var th := theme()
+	var ctr := Vector2(44, 43)
+	var active_turn := seat == current_turn() and current_winner() == -1
+	c.draw_circle(ctr + Vector2(0, 3), 34, Color(0, 0, 0, 0.40))
+	c.draw_circle(ctr, 34, th["frame_gold"])
+	c.draw_circle(ctr, 29, pcolor(seat).darkened(0.25))
+	if active_turn:
+		var frac := 1.0
+		if turn_timer_active:
+			frac = clampf(turn_time_left / 15.0, 0.0, 1.0)
+		c.draw_arc(ctr, 39, -PI / 2.0, -PI / 2.0 + TAU * frac, 48,
+			Color(0.35, 0.95, 0.45) if frac > 0.34 else Color(0.98, 0.35, 0.3), 6.0)
+		c.draw_arc(ctr, 39, 0, TAU, 48, Color(1, 0.85, 0.25, 0.35), 2.0)
+
 
 func _build_game() -> void:
 	var s := new_screen("game")
 	var th := theme()
-	# Top bar: pause/back, wallet pills, sound, theme quick-toggle.
-	make_button(s, "II", Vector2(20, 16), Vector2(76, 68), Color(0.16, 0.22, 0.42),
-		func() -> void: open_pause(), 32, true)
-	make_hud_pill(s, Vector2(112, 16), Vector2(168, 68))
-	make_icon(s, "coin", Vector2(120, 26), Vector2(48, 48))
-	game_coins_label = make_label(s, str(coins), Vector2(172, 32), 30, th["accent"], HORIZONTAL_ALIGNMENT_LEFT, 104)
-	make_hud_pill(s, Vector2(292, 16), Vector2(148, 68))
-	make_icon(s, "gem", Vector2(300, 26), Vector2(48, 48))
-	game_gems_label = make_label(s, str(gems), Vector2(352, 32), 30, Color(0.55, 0.9, 1.0), HORIZONTAL_ALIGNMENT_LEFT, 84)
-	game_sound_button = make_button(s, "", Vector2(452, 16), Vector2(76, 68), Color(0.16, 0.22, 0.42),
-		func() -> void:
-			_toggle_setting("sound")
-			game_sound_button.queue_redraw()
-			for ch in game_sound_button.get_children():
-				ch.queue_redraw()
-	, 24, true)
-	make_icon(game_sound_button, "sound", Vector2(12, 8), Vector2(52, 52))
-	var theme_btn := make_button(s, "", Vector2(540, 16), Vector2(76, 68), Color(0.16, 0.22, 0.42),
+
+	# Top bar: pause, coins, gems, sound, theme, quit.
+	var pause_btn := make_button(s, "", Vector2(16, 16), Vector2(72, 66), Color(0.14, 0.20, 0.40),
+		func() -> void: open_pause(), 30, true)
+	make_tex_icon(pause_btn, "pause", Vector2(16, 13), Vector2(40, 40))
+
+	make_hud_pill(s, Vector2(98, 16), Vector2(168, 66))
+	make_tex_icon(s, "coin", Vector2(106, 25), Vector2(46, 46))
+	game_coins_label = make_label(s, str(coins), Vector2(156, 30), 28, th["accent"], HORIZONTAL_ALIGNMENT_LEFT, 102)
+
+	make_hud_pill(s, Vector2(276, 16), Vector2(146, 66))
+	make_tex_icon(s, "gem", Vector2(284, 25), Vector2(46, 46))
+	game_gems_label = make_label(s, str(gems), Vector2(334, 30), 28, Color(0.55, 0.9, 1.0), HORIZONTAL_ALIGNMENT_LEFT, 82)
+
+	game_sound_icon = null
+	var snd_btn := make_button(s, "", Vector2(434, 16), Vector2(72, 66), Color(0.14, 0.20, 0.40),
+		func() -> void: _toggle_setting("sound"), 24, true)
+	game_sound_icon = make_tex_icon(snd_btn, "sound_on" if sound_on else "sound_off", Vector2(14, 11), Vector2(44, 44))
+
+	var theme_btn := make_button(s, "", Vector2(516, 16), Vector2(72, 66), Color(0.14, 0.20, 0.40),
 		func() -> void:
 			var names := THEMES.keys()
 			apply_ui_theme(names[(names.find(theme_name) + 1) % names.size()], false)
 			toast(theme_name)
 	, 24, true)
-	make_icon(theme_btn, "palette", Vector2(12, 8), Vector2(52, 52))
-	make_button(s, "X", Vector2(628, 16), Vector2(72, 68), Color(0.55, 0.18, 0.22),
-		func() -> void: quit_to_home(), 32, true)
+	make_tex_icon(theme_btn, "themes", Vector2(14, 11), Vector2(44, 44))
 
-	# 4 corner player HUDs around the board quadrants.
-	var chip_pos := [Vector2(20, 100), Vector2(470, 100), Vector2(470, 892), Vector2(20, 892)]
+	var close_btn := make_button(s, "", Vector2(598, 16), Vector2(106, 66), Color(0.56, 0.16, 0.22),
+		func() -> void: quit_to_home(), 26, true)
+	make_tex_icon(close_btn, "close", Vector2(10, 15), Vector2(36, 36))
+	make_label(close_btn, "EXIT", Vector2(44, 18), 22, Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT, 58)
+
+	# 4 corner player HUDs around the 3D board.
+	var chip_pos := [Vector2(18, 96), Vector2(476, 96), Vector2(476, 898), Vector2(18, 898)]
 	for i in range(4):
-		var chip := make_panel(s, chip_pos[i], Vector2(230, 86), pcolor(i).darkened(0.25), 20)
+		var chip := make_panel(s, chip_pos[i], Vector2(226, 86), pcolor(i).darkened(0.28), 20)
 		var hv := HudView.new()
 		hv.game = self
 		hv.seat = i
@@ -1729,23 +1534,30 @@ func _build_game() -> void:
 		hv.size = Vector2(88, 86)
 		chip.add_child(hv)
 		hud_views.append(hv)
-		var lbl := make_label(chip, COLOR_NAMES[i], Vector2(92, 12), 24, Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT, 132)
+		make_tex_icon(chip, "avatar_%d" % i, Vector2(17, 14), Vector2(58, 58))
+		var lbl := make_label(chip, COLOR_NAMES[i], Vector2(92, 10), 24, Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT, 128)
 		lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		chips.append(chip)
 		chip_labels.append(lbl)
-		var bubble := make_label(s, "", chip_pos[i] + Vector2(-10, -34 if i >= 2 else 90), 24, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 250)
+		var stars_row: Array = []
+		for k in range(4):
+			var st := make_tex_icon(chip, "star_dim", Vector2(92 + k * 28, 48), Vector2(24, 24))
+			stars_row.append(st)
+		chip_star_rows.append(stars_row)
+		var bubble := make_label(s, "", chip_pos[i] + Vector2(-10, -34 if i >= 2 else 90), 24, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 246)
 		bubble.z_index = 30
 		bubble.modulate.a = 0.0
 		bubble_labels.append(bubble)
 	timer_bar = null
 
-	board = BoardView.new()
+	# Real 3D Ludo Board!
+	board = Ludo3D.Board3DView.new()
 	board.game = self
 	board.position = BOARD_POS
 	board.size = Vector2(BOARD_SIZE, BOARD_SIZE)
 	s.add_child(board)
 
-	capture_particles = _make_particles(board, 40, 0.7)
+	capture_particles = _make_particles(board, 45, 0.75)
 	confetti_particles = _make_particles(s, 160, 2.4)
 	confetti_particles.position = Vector2(360, -20)
 	confetti_particles.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
@@ -1756,32 +1568,36 @@ func _build_game() -> void:
 	confetti_particles.initial_velocity_min = 180.0
 	confetti_particles.initial_velocity_max = 380.0
 
-	# Dice tray sits between the corner HUDs on the active player's side;
-	# tapping the tray rolls (no giant ROLL button).
-	dice_view = DiceView.new()
+	# Real 3D Tumbling Dice Tray centered cleanly between top or bottom corner HUDs.
+	dice_view = Ludo3D.Dice3DView.new()
 	dice_view.game = self
-	dice_view.position = Vector2(312, 95)
-	dice_view.size = Vector2(96, 96)
-	dice_view.z_index = 20
+	dice_view.position = Vector2(303, 86)
+	dice_view.size = Vector2(114, 114)
+	dice_view.z_index = 25
 	s.add_child(dice_view)
 	roll_button = null
-	message_label = make_label(s, "", Vector2(20, 992), 33, th["text"])
-	make_label(s, "Tap dice tray to roll - tap glowing token to move", Vector2(20, 1042), 24, Color(1, 1, 1, 0.7))
 
-	# Bottom bar: quick chat / emoji reactions / vibe toggle.
-	var chat_btn := make_button(s, "   CHAT", Vector2(70, 1092), Vector2(180, 84), Color(0.20, 0.35, 0.68),
-		func() -> void: toggle_chat(), 28, true)
-	make_icon(chat_btn, "chat", Vector2(12, 16), Vector2(52, 52))
-	var face_btn := make_button(s, "   EMOJI", Vector2(270, 1092), Vector2(180, 84), Color(0.55, 0.35, 0.72),
-		func() -> void: toggle_chat(), 28, true)
-	make_icon(face_btn, "face", Vector2(12, 16), Vector2(52, 52))
-	game_vibe_button = make_button(s, "", Vector2(470, 1092), Vector2(180, 84), Color(0.62, 0.42, 0.10),
+	message_label = make_label(s, "", Vector2(20, 1002), 32, th["text"])
+	make_label(s, "Tap 3D dice tray to roll - tap glowing pawn to move", Vector2(20, 1052), 23, Color(1, 1, 1, 0.70))
+
+	# Bottom bar: Chat / Emoji / Vibe.
+	var chat_btn := make_button(s, "", Vector2(64, 1114), Vector2(184, 82), Color(0.18, 0.34, 0.68),
+		func() -> void: toggle_chat(), 26, true)
+	make_tex_icon(chat_btn, "chat", Vector2(14, 17), Vector2(48, 48))
+	make_label(chat_btn, "CHAT", Vector2(68, 22), 27, Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT, 108)
+
+	var face_btn := make_button(s, "", Vector2(268, 1114), Vector2(184, 82), Color(0.52, 0.28, 0.72),
+		func() -> void: toggle_chat(), 26, true)
+	make_tex_icon(face_btn, "emoji", Vector2(14, 17), Vector2(48, 48))
+	make_label(face_btn, "EMOJI", Vector2(68, 22), 27, Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT, 108)
+
+	game_vibe_button = make_button(s, "", Vector2(472, 1114), Vector2(184, 82), Color(0.64, 0.42, 0.08),
 		func() -> void:
 			_toggle_setting("vibe")
 			_refresh_vibe_button()
-	, 26, true)
-	make_icon(game_vibe_button, "gift", Vector2(12, 16), Vector2(52, 52))
-	var vibe_lbl := make_label(game_vibe_button, "", Vector2(66, 24), 26, Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT, 112)
+	, 25, true)
+	make_tex_icon(game_vibe_button, "gift", Vector2(14, 17), Vector2(48, 48))
+	var vibe_lbl := make_label(game_vibe_button, "", Vector2(68, 24), 24, Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT, 112)
 	game_vibe_button.set_meta("label", vibe_lbl)
 	_refresh_vibe_button()
 
@@ -1822,7 +1638,8 @@ func burst_particles(pos: Vector2, color: Color) -> void:
 
 func _build_pause_overlay(parent: Control) -> void:
 	pause_overlay = Control.new()
-	pause_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	pause_overlay.position = Vector2.ZERO
+	pause_overlay.size = Vector2(720, 1280)
 	pause_overlay.visible = false
 	pause_overlay.z_index = 60
 	parent.add_child(pause_overlay)
@@ -1830,7 +1647,7 @@ func _build_pause_overlay(parent: Control) -> void:
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	dim.color = Color(0, 0, 0, 0.62)
 	pause_overlay.add_child(dim)
-	make_panel(pause_overlay, Vector2(90, 300), Vector2(540, 640), Color(0.16, 0.14, 0.34, 0.97), 30)
+	make_panel(pause_overlay, Vector2(90, 300), Vector2(540, 640), Color(0.14, 0.12, 0.32, 0.97), 30)
 	make_label(pause_overlay, "Paused", Vector2(90, 340), 52, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 540)
 	make_button(pause_overlay, "Resume", Vector2(150, 440), Vector2(420, 88), Color(0.20, 0.78, 0.45), func() -> void: close_pause(), 38)
 	make_button(pause_overlay, "Restart", Vector2(150, 552), Vector2(420, 88), Color(0.20, 0.65, 0.95), func() -> void:
@@ -1859,7 +1676,8 @@ func close_pause() -> void:
 
 func _build_chat_panel(parent: Control) -> void:
 	chat_panel = Control.new()
-	chat_panel.set_anchors_preset(Control.PRESET_FULL_RECT)
+	chat_panel.position = Vector2.ZERO
+	chat_panel.size = Vector2(720, 1280)
 	chat_panel.visible = false
 	chat_panel.z_index = 55
 	parent.add_child(chat_panel)
@@ -1867,7 +1685,7 @@ func _build_chat_panel(parent: Control) -> void:
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	dim.color = Color(0, 0, 0, 0.45)
 	chat_panel.add_child(dim)
-	make_panel(chat_panel, Vector2(40, 560), Vector2(640, 660), Color(0.16, 0.14, 0.34, 0.98), 28)
+	make_panel(chat_panel, Vector2(40, 560), Vector2(640, 660), Color(0.14, 0.12, 0.32, 0.98), 28)
 	make_label(chat_panel, "Quick Chat", Vector2(40, 585), 40, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 640)
 	chat_history = make_label(chat_panel, "", Vector2(70, 650), 27, Color(1, 1, 1, 0.9), HORIZONTAL_ALIGNMENT_LEFT, 580)
 	chat_history.size = Vector2(580, 210)
@@ -1890,7 +1708,8 @@ func toggle_chat() -> void:
 
 func _build_winner_overlay(parent: Control) -> void:
 	winner_overlay = Control.new()
-	winner_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	winner_overlay.position = Vector2.ZERO
+	winner_overlay.size = Vector2(720, 1280)
 	winner_overlay.visible = false
 	winner_overlay.z_index = 70
 	parent.add_child(winner_overlay)
@@ -1898,8 +1717,8 @@ func _build_winner_overlay(parent: Control) -> void:
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	dim.color = Color(0, 0, 0, 0.55)
 	winner_overlay.add_child(dim)
-	make_panel(winner_overlay, Vector2(70, 330), Vector2(580, 560), Color(0.18, 0.15, 0.40, 0.98), 34)
-	make_icon(winner_overlay, "crown", Vector2(290, 352), Vector2(140, 120))
+	make_panel(winner_overlay, Vector2(70, 330), Vector2(580, 560), Color(0.16, 0.13, 0.36, 0.98), 34)
+	make_tex_icon(winner_overlay, "crown", Vector2(290, 352), Vector2(140, 120))
 	winner_title = make_label(winner_overlay, "", Vector2(70, 490), 54, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 580)
 	winner_subtitle = make_label(winner_overlay, "", Vector2(70, 570), 34, Color(1, 0.9, 0.5), HORIZONTAL_ALIGNMENT_CENTER, 580)
 	winner_rematch_button = make_button(winner_overlay, "Play Again", Vector2(140, 670), Vector2(440, 92), Color(0.20, 0.78, 0.45), func() -> void:
@@ -1912,14 +1731,13 @@ func _build_winner_overlay(parent: Control) -> void:
 	, 36)
 
 
-# ---------------------------------------------------------------- board draw
+# ------------------------------------------------------------ token positions
 
 func grid_to_px(gx: float, gy: float) -> Vector2:
 	return Vector2(gx * CELL, gy * CELL)
 
 
 func _stack_info(player: int, token: int, progress: int) -> Array:
-	# [index, count] of tokens sharing this tile (track, home column, centre).
 	var index := 0
 	var count := 0
 	for p in range(4):
@@ -1955,292 +1773,10 @@ func snap_tokens() -> void:
 	for p in range(4):
 		for t in range(4):
 			token_pos[p][t] = token_px(p, t, display_tokens[p][t])
+			token_hop_y[p][t] = 0.0
 			token_scale[p][t] = 1.0
 			token_squash[p][t] = Vector2.ONE
-	if board:
-		board.queue_redraw()
 
-
-func _tile(b: Control, rect: Rect2, fill: Color) -> void:
-	# Rounded beveled tile: shadow, body, top highlight, border.
-	var th := theme()
-	var r := rect.grow(-1.6)
-	b.draw_style_box(style_box(Color(0, 0, 0, 0.28), 7), Rect2(r.position + Vector2(0, 2.5), r.size))
-	b.draw_style_box(style_box(fill, 7, th["tile_border"], 1), r)
-	b.draw_rect(Rect2(r.position + Vector2(4, 2), Vector2(r.size.x - 8, r.size.y * 0.34)), Color(1, 1, 1, 0.20))
-	b.draw_rect(Rect2(r.position + Vector2(4, r.size.y - 6), Vector2(r.size.x - 8, 3.5)), Color(0, 0, 0, 0.13))
-
-
-func draw_board(b: Control) -> void:
-	var th := theme()
-	var wood: Color = th["frame_wood"]
-	var gold: Color = th["frame_gold"]
-	# Thick beveled wood frame + gold trim + drop shadow.
-	b.draw_style_box(style_box(Color(0, 0, 0, 0.45), 30), Rect2(-18, -8, BOARD_SIZE + 36, BOARD_SIZE + 36))
-	b.draw_style_box(style_box(wood.darkened(0.35), 28), Rect2(-18, -18, BOARD_SIZE + 36, BOARD_SIZE + 36))
-	b.draw_style_box(style_box(wood, 24, gold.darkened(0.25), 2), Rect2(-14, -14, BOARD_SIZE + 28, BOARD_SIZE + 28))
-	# Wood grain streaks on the frame.
-	for i in range(7):
-		var gx := -10.0 + i * (BOARD_SIZE + 20.0) / 6.0
-		b.draw_line(Vector2(gx, -13), Vector2(gx + 26, -13), Color(1, 1, 1, 0.10), 2.0)
-		b.draw_line(Vector2(gx, BOARD_SIZE + 13), Vector2(gx + 26, BOARD_SIZE + 13), Color(0, 0, 0, 0.18), 2.0)
-	b.draw_style_box(style_box(gold, 18), Rect2(-7, -7, BOARD_SIZE + 14, BOARD_SIZE + 14))
-	b.draw_style_box(style_box(th["tile"], 12), Rect2(-3, -3, BOARD_SIZE + 6, BOARD_SIZE + 6))
-	# Gold corner plates with rivets.
-	for corner in [Vector2(-16, -16), Vector2(BOARD_SIZE - 26, -16),
-			Vector2(BOARD_SIZE - 26, BOARD_SIZE - 26), Vector2(-16, BOARD_SIZE - 26)]:
-		b.draw_style_box(style_box(gold, 10, gold.darkened(0.4), 2), Rect2(corner, Vector2(42, 42)))
-		b.draw_rect(Rect2(corner + Vector2(5, 4), Vector2(32, 9)), Color(1, 1, 1, 0.40))
-		for rivet in [Vector2(9, 9), Vector2(33, 9), Vector2(9, 33), Vector2(33, 33)]:
-			b.draw_circle(corner + rivet, 3.2, gold.darkened(0.45))
-			b.draw_circle(corner + rivet + Vector2(-1, -1), 1.4, Color(1, 1, 1, 0.8))
-	# Yards with recessed pedestals.
-	var base_xy := [Vector2(0, 0), Vector2(9, 0), Vector2(9, 9), Vector2(0, 9)]
-	for i in range(4):
-		var o: Vector2 = base_xy[i] * CELL
-		var yard := Rect2(o + Vector2(3, 3), Vector2(CELL * 6 - 6, CELL * 6 - 6))
-		b.draw_style_box(style_box(pcolor(i).darkened(0.28), 22), Rect2(yard.position + Vector2(0, 3), yard.size))
-		b.draw_style_box(style_box(pcolor(i), 22, pcolor(i).darkened(0.35), 2), yard)
-		b.draw_rect(Rect2(yard.position + Vector2(8, 5), Vector2(yard.size.x - 16, 16)), Color(1, 1, 1, 0.20))
-		var inner := Rect2(o + Vector2(CELL * 0.85, CELL * 0.85), Vector2(CELL * 4.3, CELL * 4.3))
-		b.draw_style_box(style_box(Color(0, 0, 0, 0.22), 24), Rect2(inner.position + Vector2(0, 3), inner.size))
-		b.draw_style_box(style_box(th["tile"], 24, pcolor(i).darkened(0.2), 3), inner)
-		for t in range(4):
-			var bp: Array = LudoRules.BASE_POSITIONS[i][t]
-			var c := grid_to_px(bp[0], bp[1])
-			# Recessed pedestal: dark socket, rim, inner floor.
-			b.draw_circle(c + Vector2(0, 3), CELL * 0.47, Color(0, 0, 0, 0.30))
-			b.draw_circle(c, CELL * 0.47, pcolor(i).darkened(0.30))
-			b.draw_circle(c, CELL * 0.42, Color.WHITE)
-			b.draw_arc(c, CELL * 0.42, 0.15 * PI, 0.85 * PI, 28, Color(0, 0, 0, 0.22), 5.0)
-			b.draw_arc(c, CELL * 0.42, 1.05 * PI, 1.85 * PI, 28, Color(1, 1, 1, 0.85), 3.5)
-			b.draw_circle(c, CELL * 0.30, pcolor(i).lightened(0.42))
-			b.draw_arc(c, CELL * 0.30, 0, TAU, 32, pcolor(i), 3.0)
-	# Track tiles.
-	for i in range(52):
-		var cell: Array = LudoRules.TRACK[i]
-		var rect := Rect2(cell[0] * CELL, cell[1] * CELL, CELL, CELL)
-		var fill: Color = th["tile"]
-		var is_start := false
-		for p in range(4):
-			if i == LudoRules.START_OFFSET[p]:
-				fill = pcolor(p)
-				is_start = true
-		_tile(b, rect, fill)
-		if LudoRules.SAFE_CELLS.has(i):
-			if is_start:
-				# White embossed star on coloured start cells (visible on yellow).
-				_draw_star(b, rect.get_center() + Vector2(0, 1.5), CELL * 0.31, Color(0, 0, 0, 0.30))
-				_draw_star(b, rect.get_center(), CELL * 0.31, Color.WHITE)
-			else:
-				_draw_star(b, rect.get_center() + Vector2(0, 1.5), CELL * 0.31, Color(0.45, 0.30, 0.05))
-				_draw_star(b, rect.get_center(), CELL * 0.31, Color(0.98, 0.74, 0.12))
-	# Home columns with arrows.
-	var arrow_dirs := [Vector2.RIGHT, Vector2.DOWN, Vector2.LEFT, Vector2.UP]
-	for p in range(4):
-		for cell in LudoRules.HOME_COLUMNS[p]:
-			var rect := Rect2(cell[0] * CELL, cell[1] * CELL, CELL, CELL)
-			_tile(b, rect, pcolor(p).lightened(0.10))
-			var ac := rect.get_center()
-			var dir: Vector2 = arrow_dirs[p]
-			var side := Vector2(-dir.y, dir.x)
-			b.draw_colored_polygon(PackedVector2Array([
-				ac + dir * CELL * 0.30,
-				ac - dir * CELL * 0.18 + side * CELL * 0.20,
-				ac - dir * CELL * 0.18 - side * CELL * 0.20,
-			]), Color(1, 1, 1, 0.80))
-	# Centre triangles + compact crown (<= 0.38 CELL) so finished pawns show.
-	var c0 := grid_to_px(6, 6)
-	var c1 := grid_to_px(9, 9)
-	var mid := grid_to_px(7.5, 7.5)
-	var tri_cols := [pcolor(0), pcolor(1), pcolor(2), pcolor(3)]
-	var tris := [
-		PackedVector2Array([c0, Vector2(c0.x, c1.y), mid]),
-		PackedVector2Array([c0, Vector2(c1.x, c0.y), mid]),
-		PackedVector2Array([Vector2(c1.x, c0.y), c1, mid]),
-		PackedVector2Array([Vector2(c0.x, c1.y), c1, mid]),
-	]
-	for i in range(4):
-		b.draw_colored_polygon(tris[i], tri_cols[i].darkened(0.18))
-		var shrunk := PackedVector2Array()
-		for v in tris[i]:
-			shrunk.append(mid + (v - mid) * 0.94)
-		b.draw_colored_polygon(shrunk, tri_cols[i])
-	b.draw_rect(Rect2(c0, c1 - c0), gold.darkened(0.2), false, 2.5)
-	_icon_crown(b, mid + Vector2(0, CELL * 0.04), CELL * 0.68, gold)
-	# Tokens (movable drawn last, on top).
-	var movable := current_movable()
-	var turn_seat := current_turn()
-	var now := Time.get_ticks_msec() / 1000.0
-	var order: Array = []
-	for p in range(4):
-		if mode != "online" and not seat_active[p]:
-			continue
-		for t in range(4):
-			var is_movable: bool = p == turn_seat and movable.has(t) and can_human_move()
-			order.append([1 if is_movable else 0, p, t])
-	order.sort_custom(func(a: Array, c: Array) -> bool: return a[0] < c[0])
-	for entry in order:
-		var p: int = entry[1]
-		var t: int = entry[2]
-		var count: int = _stack_info(p, t, display_tokens[p][t])[1] if display_tokens[p][t] >= 0 else 1
-		var stack_scale := 1.0
-		if count == 2:
-			stack_scale = 0.80
-		elif count >= 3:
-			stack_scale = 0.66
-		_draw_token(b, token_pos[p][t], p, stack_scale * float(token_scale[p][t]), token_squash[p][t], entry[0] == 1, now)
-
-
-func _ellipse(b: Control, center: Vector2, radii: Vector2, color: Color) -> void:
-	b.draw_set_transform(center, 0.0, Vector2(1.0, radii.y / maxf(radii.x, 0.01)))
-	b.draw_circle(Vector2.ZERO, radii.x, color)
-	b.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-
-
-func _draw_token(b: Control, pos: Vector2, player: int, sc: float, squash: Vector2, movable: bool, now: float, style := "") -> void:
-	if style == "":
-		style = equipped_token
-	var col: Color = pcolor(player)
-	if style == "crystal":
-		col = col.lightened(0.38)
-	elif style == "neon":
-		col = col.darkened(0.30)
-	var dark := col.darkened(0.45)
-	var u := CELL * sc
-	var bounce := 0.0
-	if movable:
-		bounce = absf(sin(now * 6.0)) * CELL * 0.14
-		# Rotating dashed golden ring under the pawn.
-		var ring_c := pos + Vector2(0, u * 0.40)
-		var pulse := 0.5 + 0.5 * sin(now * 7.0)
-		_ellipse(b, ring_c, Vector2(u * (0.52 + pulse * 0.08), u * 0.20), Color(1, 0.85, 0.2, 0.30))
-		for k in range(8):
-			var a0 := now * 2.6 + k * TAU / 8.0
-			var pts := PackedVector2Array()
-			for j in range(5):
-				var a := a0 + j * 0.09
-				pts.append(ring_c + Vector2(cos(a) * u * 0.54, sin(a) * u * 0.21))
-			b.draw_polyline(pts, Color(1, 0.82, 0.15), 4.5)
-	var c := pos + Vector2(0, -bounce)
-	# Soft elliptical drop shadow (stays on the tile while pawn bounces).
-	_ellipse(b, pos + Vector2(2, u * 0.42), Vector2(u * 0.40, u * 0.15), Color(0, 0, 0, 0.32))
-	# Pawn body: teardrop silhouette, dark rim pass then colour pass.
-	var profile := [
-		Vector2(0.00, -0.54), Vector2(0.17, -0.50), Vector2(0.25, -0.38),
-		Vector2(0.24, -0.24), Vector2(0.17, -0.12), Vector2(0.24, 0.06),
-		Vector2(0.34, 0.26), Vector2(0.37, 0.38), Vector2(0.30, 0.46),
-		Vector2(-0.30, 0.46), Vector2(-0.37, 0.38), Vector2(-0.34, 0.26),
-		Vector2(-0.24, 0.06), Vector2(-0.17, -0.12), Vector2(-0.24, -0.24),
-		Vector2(-0.25, -0.38), Vector2(-0.17, -0.50),
-	]
-	for pass_i in range(2):
-		var grow: float = 1.10 if pass_i == 0 else 1.0
-		var pts := PackedVector2Array()
-		for v in profile:
-			pts.append(c + Vector2(v.x * u * grow * squash.x, v.y * u * grow * squash.y + (2.0 if pass_i == 0 else 0.0)))
-		b.draw_colored_polygon(pts, dark if pass_i == 0 else col)
-	# Base disc + white collar ring.
-	_ellipse(b, c + Vector2(0, u * 0.42 * squash.y), Vector2(u * 0.37 * squash.x, u * 0.13), dark)
-	_ellipse(b, c + Vector2(0, u * 0.38 * squash.y), Vector2(u * 0.35 * squash.x, u * 0.12), col.lightened(0.18))
-	var collar := Color.WHITE
-	if style == "crown":
-		collar = Color(0.98, 0.78, 0.22)
-	elif style == "neon":
-		collar = Color(0.25, 0.95, 1.0)
-	elif style == "crystal":
-		collar = Color(0.85, 0.95, 1.0)
-	_ellipse(b, c + Vector2(0, u * 0.02 * squash.y), Vector2(u * 0.215 * squash.x, u * 0.075), collar)
-	_ellipse(b, c + Vector2(0, u * 0.02 * squash.y), Vector2(u * 0.16 * squash.x, u * 0.052), col.lightened(0.10))
-	# Glossy shading: side shade, specular highlight on head, rim light.
-	_ellipse(b, c + Vector2(u * 0.13, u * 0.16), Vector2(u * 0.15, u * 0.24), Color(0, 0, 0, 0.14))
-	_ellipse(b, c + Vector2(-u * 0.10, -u * 0.40), Vector2(u * 0.105, u * 0.065), Color(1, 1, 1, 0.90))
-	b.draw_circle(c + Vector2(-u * 0.13, -u * 0.44), u * 0.035, Color.WHITE)
-	_ellipse(b, c + Vector2(-u * 0.20, u * 0.22), Vector2(u * 0.06, u * 0.16), Color(1, 1, 1, 0.28))
-	if style == "crystal":
-		# Facet lines + sparkle.
-		b.draw_line(c + Vector2(0, -u*0.52), c + Vector2(-u*0.20, u*0.30), Color(1, 1, 1, 0.55), 2.0)
-		b.draw_line(c + Vector2(0, -u*0.52), c + Vector2(u*0.20, u*0.30), Color(1, 1, 1, 0.40), 2.0)
-		b.draw_line(c + Vector2(-u*0.24, -u*0.10), c + Vector2(u*0.24, -u*0.10), Color(1, 1, 1, 0.45), 2.0)
-		_draw_star(b, c + Vector2(u*0.20, -u*0.42), u*0.10, Color(1, 1, 1, 0.9))
-	elif style == "crown":
-		_icon_crown(b, c + Vector2(0, -u*0.60), u*0.52, Color(0.98, 0.78, 0.22))
-	elif style == "neon":
-		# Cyan glow rim around the silhouette.
-		var glow := PackedVector2Array()
-		for v in profile:
-			glow.append(c + Vector2(v.x * u * 1.16 * squash.x, v.y * u * 1.10 * squash.y))
-		glow.append(glow[0])
-		b.draw_polyline(glow, Color(0.25, 0.95, 1.0, 0.85), 3.5)
-		_ellipse(b, pos + Vector2(0, u * 0.44), Vector2(u * 0.46, u * 0.16), Color(0.25, 0.95, 1.0, 0.25))
-
-
-func _draw_star(b: Control, center: Vector2, radius: float, color: Color) -> void:
-	var pts := PackedVector2Array()
-	for i in range(10):
-		var a := -PI / 2.0 + i * PI / 5.0
-		var r := radius if i % 2 == 0 else radius * 0.45
-		pts.append(center + Vector2(cos(a), sin(a)) * r)
-	b.draw_colored_polygon(pts, color)
-
-
-func draw_dice(d: Control, value: int) -> void:
-	# Glowing tray behind the die; bright rim when a human can roll.
-	var th := theme()
-	var can := can_human_roll()
-	var tray := Rect2(Vector2.ZERO, d.size)
-	d.draw_style_box(style_box(Color(0, 0, 0, 0.40), 22), Rect2(tray.position + Vector2(0, 5), tray.size))
-	d.draw_style_box(style_box(th["hud_bg"], 22, th["frame_gold"] if can else th["frame_gold"].darkened(0.45), 4 if can else 3), tray)
-	if can:
-		var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 280.0)
-		d.draw_style_box(style_box(Color(1, 0.85, 0.25, 0.10 + pulse * 0.12), 22), tray.grow(3))
-	draw_dice_rect(d, Rect2(Vector2(13, 13), d.size - Vector2(26, 26)), value, equipped_dice)
-
-
-func draw_dice_rect(d: Control, face: Rect2, value: int, style: String) -> void:
-	# Perspective-shaded single face (no spinning side polygons):
-	# top bevel light, right/bottom inner shade, glossy band.
-	var face_col := Color(0.99, 0.98, 0.95)
-	var pip_col := Color(0.13, 0.13, 0.24)
-	var rim := Color(0.30, 0.30, 0.40)
-	if style == "obsidian":
-		face_col = Color(0.09, 0.09, 0.12)
-		pip_col = Color(0.98, 0.80, 0.30)
-		rim = Color(0.85, 0.65, 0.20)
-	elif style == "neon":
-		face_col = Color(0.05, 0.10, 0.24)
-		pip_col = Color(0.25, 0.95, 1.0)
-		rim = Color(0.25, 0.95, 1.0)
-	if value == 1 and style == "ivory":
-		pip_col = Color(0.88, 0.14, 0.20)
-	d.draw_style_box(style_box(Color(0, 0, 0, 0.35), 20), Rect2(face.position + Vector2(3, 6), face.size))
-	d.draw_style_box(style_box(face_col, 20, rim, 3), face)
-	# Inner perspective shading.
-	d.draw_colored_polygon(PackedVector2Array([
-		face.position + Vector2(face.size.x * 0.72, 4),
-		face.position + Vector2(face.size.x - 4, 4),
-		face.position + Vector2(face.size.x - 4, face.size.y - 4),
-		face.position + Vector2(face.size.x * 0.72, face.size.y - 4)]), Color(0, 0, 0, 0.13))
-	d.draw_colored_polygon(PackedVector2Array([
-		face.position + Vector2(4, face.size.y * 0.74),
-		face.position + Vector2(face.size.x - 4, face.size.y * 0.74),
-		face.position + Vector2(face.size.x - 4, face.size.y - 4),
-		face.position + Vector2(4, face.size.y - 4)]), Color(0, 0, 0, 0.17))
-	d.draw_rect(Rect2(face.position + Vector2(8, 5), Vector2(face.size.x - 16, face.size.y * 0.30)), Color(1, 1, 1, 0.20 if style == "ivory" else 0.10))
-	var pip_positions := {
-		1: [Vector2(0.5, 0.5)],
-		2: [Vector2(0.28, 0.28), Vector2(0.72, 0.72)],
-		3: [Vector2(0.25, 0.25), Vector2(0.5, 0.5), Vector2(0.75, 0.75)],
-		4: [Vector2(0.28, 0.28), Vector2(0.72, 0.28), Vector2(0.28, 0.72), Vector2(0.72, 0.72)],
-		5: [Vector2(0.25, 0.25), Vector2(0.75, 0.25), Vector2(0.5, 0.5), Vector2(0.25, 0.75), Vector2(0.75, 0.75)],
-		6: [Vector2(0.28, 0.22), Vector2(0.72, 0.22), Vector2(0.28, 0.5), Vector2(0.72, 0.5), Vector2(0.28, 0.78), Vector2(0.72, 0.78)],
-	}
-	var pr := face.size.x * (0.135 if value == 1 else 0.098)
-	for pp in pip_positions.get(value, []):
-		var pc: Vector2 = face.position + pp * face.size
-		d.draw_circle(pc + Vector2(2, 3), pr, Color(0, 0, 0, 0.30))
-		d.draw_circle(pc, pr, pip_col)
-		d.draw_circle(pc + Vector2(-pr * 0.35, -pr * 0.35), pr * 0.32, Color(1, 1, 1, 0.75))
 
 # --------------------------------------------------------------- game common
 
@@ -2287,6 +1823,8 @@ func can_human_roll() -> bool:
 func update_chips() -> void:
 	var turn_seat := current_turn()
 	_place_dice_for_turn(turn_seat)
+	var gold_tex := Ludo3D.load_tex("res://assets/ui/star_gold.png")
+	var dim_tex := Ludo3D.load_tex("res://assets/ui/star_dim.png")
 	for i in range(4):
 		var chip: Panel = chips[i]
 		var lbl: Label = chip_labels[i]
@@ -2298,11 +1836,11 @@ func update_chips() -> void:
 		for t in range(4):
 			if display_tokens[i][t] == 56:
 				finished += 1
-		var stars := ""
-		for k in range(4):
-			stars += "★" if k < finished else "☆"
-		lbl.text = "%s\n%s" % [seat_names[i].replace("Computer ", ""), stars]
-		var col: Color = pcolor(i).darkened(0.08 if i == turn_seat else 0.42)
+		lbl.text = seat_names[i].replace("Computer ", "")
+		if i < chip_star_rows.size():
+			for k in range(4):
+				(chip_star_rows[i][k] as TextureRect).texture = gold_tex if k < finished else dim_tex
+		var col: Color = pcolor(i).darkened(0.08 if i == turn_seat else 0.44)
 		chip.add_theme_stylebox_override("panel", style_box(col, 20,
 			Color(1, 0.88, 0.30) if i == turn_seat else Color(1, 1, 1, 0.30), 4 if i == turn_seat else 2))
 		chip.scale = Vector2(1.04, 1.04) if i == turn_seat else Vector2.ONE
@@ -2315,20 +1853,18 @@ func update_chips() -> void:
 func _place_dice_for_turn(seat: int) -> void:
 	if dice_view == null or animating:
 		return
-	# Tray between the corner HUDs on the active player's side.
-	var target := Vector2(312, 95) if seat in [0, 1] else Vector2(312, 887)
+	var target := Vector2(303, 86) if seat in [0, 1] else Vector2(303, 890)
 	if dice_view.position.distance_to(target) > 4.0:
 		var tw := create_tween()
 		tw.tween_property(dice_view, "position", target, 0.35).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+
 
 func set_message(text: String) -> void:
 	message_label.text = text
 
 
 func refresh_roll_button() -> void:
-	# No ROLL button in v3.4: the dice tray glows when tappable.
-	if dice_view:
-		dice_view.queue_redraw()
+	pass
 
 
 func start_turn_timer() -> void:
@@ -2353,52 +1889,43 @@ func _on_turn_timeout() -> void:
 func animate_dice(final_value: int) -> void:
 	var my_game := game_id
 	play_sound("dice")
-	dice_view.pivot_offset = dice_view.size / 2.0
-	var home_pos := dice_view.position
-	# Tumble: bounce + squash + slight rock (no full spin of flat faces).
-	var tw := create_tween()
-	tw.set_parallel(true)
-	tw.tween_property(dice_view, "rotation", -0.20, 0.14)
-	tw.tween_property(dice_view, "scale", Vector2(1.18, 0.88), 0.14)
-	tw.tween_property(dice_view, "position:y", home_pos.y - 52.0, 0.24).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	tw.chain().set_parallel(true)
-	tw.tween_property(dice_view, "rotation", 0.16, 0.20)
-	tw.tween_property(dice_view, "scale", Vector2(0.92, 1.14), 0.20)
-	tw.chain().set_parallel(true)
-	tw.tween_property(dice_view, "rotation", 0.0, 0.30).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	tw.tween_property(dice_view, "scale", Vector2.ONE, 0.30).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	tw.tween_property(dice_view, "position:y", home_pos.y, 0.34).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
-	for i in range(9):
-		if my_game != game_id:
-			return
-		dice_view.value = rng.randi_range(1, 6)
-		dice_view.queue_redraw()
-		await get_tree().create_timer(0.065).timeout
+	dice_view._rolling = true
+	var target := Ludo3D.dice_target_rotation(final_value)
+	var spin_target := target + Vector3(720.0, 540.0, 360.0)
+	if dice_view.cube:
+		var c := dice_view.cube
+		var tw := create_tween()
+		tw.set_parallel(true)
+		tw.tween_property(c, "rotation_degrees", spin_target, 0.56).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		tw.tween_property(c, "position:y", 1.35, 0.24).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tw.chain().tween_property(c, "position:y", 0.0, 0.30).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
+		await tw.finished
+	else:
+		await get_tree().create_timer(0.54).timeout
+	dice_view._rolling = false
 	if my_game != game_id:
 		return
-	dice_view.value = final_value
-	dice_view.rotation = 0
-	dice_view.scale = Vector2.ONE
-	dice_view.position = home_pos
-	dice_view.queue_redraw()
-	await get_tree().create_timer(0.55).timeout
+	dice_view.set_face(final_value)
+	await get_tree().create_timer(0.42).timeout
+
 
 func _hop_once(player: int, token: int, target: Vector2, duration: float) -> void:
 	var start: Vector2 = token_pos[player][token]
 	play_sound("hop")
 	var tw := create_tween()
 	tw.tween_method(func(t: float) -> void:
-		token_pos[player][token] = start.lerp(target, t) + Vector2(0, -sin(t * PI) * CELL * 0.55)
-		token_scale[player][token] = 1.0 + sin(t * PI) * 0.30
+		token_pos[player][token] = start.lerp(target, t)
+		token_hop_y[player][token] = sin(t * PI) * 0.65
+		token_scale[player][token] = 1.0 + sin(t * PI) * 0.20
 	, 0.0, 1.0, duration)
 	await tw.finished
 	token_pos[player][token] = target
+	token_hop_y[player][token] = 0.0
 	token_scale[player][token] = 1.0
-	# Squash-and-stretch landing.
 	var sq := create_tween()
-	sq.tween_method(func(v: Vector2) -> void: token_squash[player][token] = v, Vector2.ONE, Vector2(1.28, 0.72), 0.07)
-	sq.tween_method(func(v: Vector2) -> void: token_squash[player][token] = v, Vector2(1.28, 0.72), Vector2(0.92, 1.12), 0.09)
-	sq.tween_method(func(v: Vector2) -> void: token_squash[player][token] = v, Vector2(0.92, 1.12), Vector2.ONE, 0.09)
+	sq.tween_method(func(v: Vector2) -> void: token_squash[player][token] = v, Vector2.ONE, Vector2(1.26, 0.72), 0.07)
+	sq.tween_method(func(v: Vector2) -> void: token_squash[player][token] = v, Vector2(1.26, 0.72), Vector2(0.92, 1.12), 0.08)
+	sq.tween_method(func(v: Vector2) -> void: token_squash[player][token] = v, Vector2(0.92, 1.12), Vector2.ONE, 0.08)
 	await sq.finished
 
 
@@ -2450,8 +1977,9 @@ func start_local_game() -> void:
 	chat_log.clear()
 	sync_display_from_engine()
 	snap_tokens()
-	dice_view.value = 6
-	dice_view.queue_redraw()
+	if dice_view:
+		dice_view._rolling = false
+		dice_view.set_face(6)
 	set_message(engine.last_message)
 	update_chips()
 	refresh_roll_button()
@@ -2510,9 +2038,12 @@ func on_board_tapped(pos: Vector2) -> void:
 		return
 	var turn_seat := current_turn()
 	var best := -1
-	var best_dist := 58.0
+	var best_dist := 62.0
 	for t in current_movable():
-		var dist: float = pos.distance_to(token_pos[turn_seat][t])
+		var p2d := board.pawn_screen_pos(turn_seat, t)
+		if p2d.x < -100:
+			p2d = token_pos[turn_seat][t]
+		var dist: float = pos.distance_to(p2d)
 		if dist < best_dist:
 			best_dist = dist
 			best = int(t)
@@ -2544,7 +2075,8 @@ func do_local_move(token: int) -> void:
 		vibe_toast("Kya baat hai, goti kaat di!")
 		vibrate(90)
 		shake = 7.0
-		burst_particles(token_pos[player][token], pcolor(player))
+		var bpos := board.pawn_screen_pos(player, token)
+		burst_particles(bpos if bpos.x > -100 else token_pos[player][token], pcolor(player))
 		maybe_ai_chat_bubble(player)
 	set_message(engine.last_message)
 	update_chips()
@@ -2573,6 +2105,8 @@ func maybe_ai_turn() -> void:
 			and seat_ai[engine.turn] and current_screen == "game":
 		while paused_game:
 			await get_tree().create_timer(0.25).timeout
+		if my_game != game_id:
+			return
 		var value := rng.randi_range(1, 6)
 		animating = true
 		refresh_roll_button()
@@ -2585,11 +2119,15 @@ func maybe_ai_turn() -> void:
 		update_chips()
 		if engine.phase == LudoRules.PHASE_PASS:
 			await get_tree().create_timer(0.95).timeout
+			if my_game != game_id:
+				return
 			engine.pass_turn()
 			set_message(engine.last_message)
 			update_chips()
 			continue
 		await get_tree().create_timer(0.45).timeout
+		if my_game != game_id:
+			return
 		var token: int = engine.choose_ai_move(engine.turn, engine.dice)
 		if token == -1:
 			break
@@ -2604,7 +2142,8 @@ func maybe_ai_turn() -> void:
 			play_sound("capture")
 			vibe_toast("Oho! Bot ne goti kaat di, badla lo!")
 			shake = 7.0
-			burst_particles(token_pos[player][token], pcolor(player))
+			var bpos := board.pawn_screen_pos(player, token)
+			burst_particles(bpos if bpos.x > -100 else token_pos[player][token], pcolor(player))
 			show_bubble(player, EMOJIS[rng.randi_range(0, EMOJIS.size() - 1)])
 		set_message(engine.last_message)
 		update_chips()
@@ -2612,6 +2151,8 @@ func maybe_ai_turn() -> void:
 			on_game_won(engine.winner)
 			return
 		await get_tree().create_timer(0.55).timeout
+	if my_game != game_id:
+		return
 	refresh_roll_button()
 	start_turn_timer()
 	if mode != "online" and engine.winner == -1 and not seat_ai[engine.turn]:
@@ -2634,8 +2175,6 @@ func resign_game() -> void:
 	if mode == "online":
 		online_action("resign")
 		return
-	# Multi-human local: the ACTIVE human seat resigns and is deactivated;
-	# the match continues for everyone else.
 	var humans := 0
 	for p in range(4):
 		if seat_active[p] and not seat_ai[p]:
@@ -2662,7 +2201,6 @@ func resign_game() -> void:
 		engine.last_message = seat_names[engine.turn] + " to roll"
 		after_local_turn_change()
 		return
-	# Local/computer: profile seat resigns, best AI is declared winner.
 	var leader := -1
 	var best := -1
 	for p in range(4):
@@ -2684,6 +2222,8 @@ func quit_to_home() -> void:
 	paused_game = false
 	turn_timer_active = false
 	shake = 0.0
+	if dice_view:
+		dice_view._rolling = false
 	if pause_overlay:
 		pause_overlay.visible = false
 	if winner_overlay:
@@ -2770,6 +2310,7 @@ func _refresh_chat_history() -> void:
 		lines.append("%s: %s" % [m["name"], m["text"]])
 	chat_history.text = "\n".join(lines) if not lines.is_empty() else "No messages yet"
 
+
 # -------------------------------------------------------------------- online
 
 func http_request_json(method: String, path: String, body: Dictionary, callback: Callable) -> void:
@@ -2813,56 +2354,16 @@ func _on_http_completed(result: int, response_code: int, _headers: PackedStringA
 func start_create_private() -> void:
 	show_coming_soon()
 	return
-	mode = "online"
-	toast("Room ban raha hai...")
-	http_request_json("POST", "/rooms", {"name": player_name, "private": true}, func(ok: bool, data: Dictionary) -> void:
-		if ok:
-			_enter_room(data)
-		else:
-			toast(str(data.get("error", "Error")))
-	)
 
 
 func start_quick_join() -> void:
 	show_coming_soon()
 	return
-	mode = "online"
-	toast("Online match dhoondh rahe hain...")
-	http_request_json("POST", "/rooms/quick", {"name": player_name}, func(ok: bool, data: Dictionary) -> void:
-		if ok:
-			_enter_room(data)
-		else:
-			toast(str(data.get("error", "Error")))
-	)
 
 
-func start_join_room(code: String) -> void:
+func start_join_room(_code: String) -> void:
 	show_coming_soon()
 	return
-	mode = "online"
-	http_request_json("POST", "/rooms/" + code + "/join", {"name": player_name}, func(ok: bool, data: Dictionary) -> void:
-		if ok:
-			_enter_room(data)
-		else:
-			toast(str(data.get("error", "Room nahi mila")))
-	)
-
-
-func _enter_room(data: Dictionary) -> void:
-	room_code = str(data.get("code", ""))
-	player_id = str(data.get("playerId", ""))
-	your_seat = int(data.get("seat", -1))
-	profile_seat = your_seat
-	reward_claimed = false
-	chat_log.clear()
-	last_chat_id = 0
-	game_id += 1
-	apply_online_state(data.get("state", {}), true)
-	poll_timer.start()
-	if online_started:
-		_enter_online_game()
-	else:
-		show_screen("lobby")
 
 
 func leave_online(go_home := true) -> void:
@@ -2952,9 +2453,7 @@ func apply_online_state(state: Dictionary, first: bool) -> void:
 			display_tokens[p][t] = int(tokens_data[p][t])
 	var dice_value := int(state.get("dice", 0))
 	if dice_value >= 1 and dice_value <= 6 and dice_view:
-		dice_view.value = dice_value
-		dice_view.queue_redraw()
-	# Chat bubbles for new messages.
+		dice_view.set_face(dice_value)
 	var chat: Array = state.get("chat", [])
 	for m in chat:
 		var mid := int(m.get("id", 0))
@@ -2965,7 +2464,6 @@ func apply_online_state(state: Dictionary, first: bool) -> void:
 				show_bubble(int(m.get("seat", 0)), str(m.get("text", "")))
 				play_sound("chat")
 	_refresh_chat_history()
-	# Lobby UI
 	lobby_code_label.text = room_code
 	var lines: Array = []
 	for i in range(mini(4, players.size())):
@@ -2978,17 +2476,14 @@ func apply_online_state(state: Dictionary, first: bool) -> void:
 	var is_host: bool = int(state.get("hostSeat", -1)) == your_seat
 	lobby_start_button.visible = is_host and not online_started
 	lobby_status_label.text = "Host Start dabaye, khaali seats computer khelega" if is_host else "Host ke start karne ka intezaar..."
-	# Screen transitions
 	if online_started and not was_started and current_screen == "lobby":
 		snap_tokens()
 		_enter_online_game()
 	elif not online_started and was_started and current_screen == "game":
-		# Rematch reset back to lobby.
 		winner_overlay.visible = false
 		reward_claimed = false
 		snap_tokens()
 		show_screen("lobby")
-	# Token animation for a single moved token; snap everything else.
 	if online_started and not first and current_screen == "game" and not animating:
 		var moved: Array = []
 		for p in range(4):
@@ -2998,7 +2493,6 @@ func apply_online_state(state: Dictionary, first: bool) -> void:
 		var forward: Array = moved.filter(func(m: Array) -> bool: return m[3] > m[2] or (m[2] == -1 and m[3] == 0))
 		if forward.size() == 1:
 			var m: Array = forward[0]
-			# Captured tokens snap home with a burst.
 			for other in moved:
 				if other != m:
 					token_pos[other[0]][other[1]] = token_px(other[0], other[1], display_tokens[other[0]][other[1]])
@@ -3010,15 +2504,14 @@ func apply_online_state(state: Dictionary, first: bool) -> void:
 			snap_tokens()
 	else:
 		snap_tokens()
-	# Message + chips
 	var log: Array = state.get("log", [])
 	if online_started:
 		if current_winner() != -1:
 			set_message(seat_names[current_winner()] + " wins!")
 		elif current_turn() == your_seat and str(state.get("phase", "")) == "roll":
-			set_message("Your turn — tap the dice tray to roll!")
+			set_message("Your turn — tap 3D dice tray to roll!")
 		elif current_turn() == your_seat and str(state.get("phase", "")) == "move":
-			set_message("Your turn — glowing token tap karein")
+			set_message("Your turn — glowing pawn tap karein")
 		elif not log.is_empty():
 			set_message(str(log[log.size() - 1]))
 	update_chips()

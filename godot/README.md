@@ -2,7 +2,7 @@
 
 A complete Ludo game built with the **Godot Engine 4.7.2** (GDScript),
 with a Ludo King-style feature set and original SYBER branding/art.
-Package `com.syber.ludo.godot`, version 3.4 (code 7) — installs alongside
+Package `com.syber.ludo.godot`, version 4.0 (code 8) — installs alongside
 the older native app, no signature conflict.
 
 ## Modes
@@ -19,30 +19,31 @@ the older native app, no signature conflict.
 
 - Animated home screen (floating tokens/dice), profile chip, level,
   coins/gems wallet (start 1000/10, win +200 offline/local, +500 online).
-- Ludo King-style glossy 3D-look pawn tokens (custom-drawn teardrop
-  pawns, specular highlight, white collar, drop shadow), pulsing golden
-  ring + bounce on movable tokens, parabolic tile-by-tile hops with
-  squash-and-stretch landing, smart 2x2 stacking on shared tiles.
-- Classic 15x15 board: coloured home yards with white inner box and
-  token spots, star safe tiles, home-stretch arrows, 4-triangle centre.
-- Animated 3D-style dice in the active player's corner, capture particle
-  bursts + screen shake, win confetti, button animations.
+- True 3D board, lathe-sculpted pawn tokens, 3D crown, 3D stars, and
+  3D rolling dice rendered via `SubViewportContainer` modules in
+  `scripts/ludo_3d.gd`, with parabolic tile-by-tile hops, pulsing rings
+  on movable tokens, and smart 2x2 stacking on shared tiles.
+- Classic 15x15 3D board: mahogany/walnut wood frame with gold corner
+  plates, beveled ivory tiles, recessed coloured home yards with ring
+  pedestals, 3D star safe tiles, home-stretch arrows, and 4-triangle
+  centre.
+- 3D rolling dice in the active player's corner, capture particle bursts
+  + screen shake, win confetti, button animations.
 - 3 themes — Royal King (sapphire/mahogany-gold, default), Luxury Gold
   (dark obsidian-walnut-champagne), Syber Neon; shader background
   (`assets/shaders/royal_bg.gdshader`: radial gradient + sunburst +
-  filigree) with golden bokeh, crown title emblem, 3D bevel buttons.
+  filigree) and glossy UI sheen (`assets/shaders/glossy_panel.gdshader`)
+  with golden bokeh and 3D hero emblem.
 - Home lobby: 2x2 glossy mode cards, Daily Bonus (+100 coins / 24h) and
   Spin Wheel (daily free spin), 5-tab bottom dock.
 - Royal Shop (offline wallet): token skins (Classic Glossy, Crystal
   Jewel, Royal Crown, Neon Cyber), board themes, dice skins (Ivory
-  Classic, Obsidian Gold, Neon Cube) — unlock/equip persisted, equipped
-  styles change pawn/dice rendering.
+  Classic, Obsidian Gold, Neon Cube) — unlock/equip persisted with live
+  3D shop previews (`ShopItem3DView`).
 - Gameplay: 4 corner player HUDs with circular golden countdown arc and
-  finished stars, tap-the-dice-tray rolling (no ROLL button), thick wood
-  frame with gold corner plates, beveled ivory tiles, recessed yard
-  pedestals, white stars on coloured start cells.
-- All UI icons are custom-drawn vector shapes (no colour-emoji glyphs,
-  which render badly under MSDF fonts on Android).
+  finished stars, tap-the-dice-tray rolling, and custom generated
+  high-res UI icons and avatars (`assets/ui/*.png`, avoiding MSDF
+  colour-emoji rendering issues on Android).
 - Friendly Vibe (Roman Urdu) toasts, toggleable in Settings.
 - Quick chat + emoji reactions with speech bubbles (AI replies offline;
   online chat stored on the server).
@@ -112,15 +113,19 @@ it there if the server moves, e.g. `http://YOUR-VPS-IP:8765`.
 
 ```
 project.godot                  Godot 4.7 project (portrait, GL Compatibility)
-export_presets.cfg             Android export preset
+export_presets.cfg             Android export preset (version 4.0, code 8)
 icon.png / icon.svg            app icon (original art)
 scenes/main.tscn               main scene (UI built in code)
 scripts/main.gd                home/setup/board/online/chat/themes
+scripts/ludo_3d.gd             true 3D SubViewport board/dice/pawns/shop
 scripts/ludo_engine.gd         pure rules + AI
 scripts/test_engine.gd         headless rules test
 scripts/test_smoke.gd          headless gameplay smoke test
 assets/sounds/*.wav            synthesized SFX + music loop
-assets/shaders/royal_bg.gdshader  smooth royal background shader
-tools/generate_assets.py       CI asset generation (icon/sounds/textures)
-.github/workflows/             GitHub Actions Godot APK build
+assets/textures/*.png          generated PBR textures & 3D dice faces
+assets/ui/*.png                generated analytic-AA UI icons & avatars
+assets/shaders/royal_bg.gdshader     smooth royal background shader
+assets/shaders/glossy_panel.gdshader glossy 3D button/card sheen shader
+tools/generate_assets.py       CI asset generation (icon/sounds/textures/ui)
+.github/workflows/             GitHub Actions Godot APK build + headless test gate
 ```
