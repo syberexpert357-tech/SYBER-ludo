@@ -526,12 +526,59 @@ class Handler(BaseHTTPRequestHandler):
     def do_OPTIONS(self):
         self.send_json(200, {"ok": True})
 
+    def send_file(self, rel_path):
+        web_root = os.path.realpath(
+            os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "web")
+        )
+        rel_clean = rel_path.lstrip("/") or "index.html"
+        target = os.path.realpath(os.path.join(web_root, rel_clean))
+        if not (target == web_root or target.startswith(web_root + os.sep)) or not os.path.isfile(target):
+            self.send_json(404, {"error": "Not found"})
+            return
+        ext = os.path.splitext(target)[1].lower()
+        ctype = {
+            ".html": "text/html; charset=utf-8",
+            ".css": "text/css; charset=utf-8",
+            ".js": "application/javascript; charset=utf-8",
+            ".json": "application/json; charset=utf-8",
+            ".png": "image/png",
+            ".svg": "image/svg+xml",
+        }.get(ext, "application/octet-stream")
+        with open(target, "rb") as fh:
+            body = fh.read()
+        self.send_response(200)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-cache")
+        self.end_headers()
+        self.wfile.write(body)
+
     def do_GET(self):
         parsed = urlparse(self.path)
         parts = [p for p in parsed.path.split("/") if p]
-        if not parts:
+        if parts == ["favicon.ico"]:
+            self.send_response(204)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
+        if parts == ["health"]:
             self.send_json(200, {"ok": True, "service": "SYBER Ludo server",
                                  "rooms": len(ROOMS)})
+            return
+        if not parts:
+            accept = self.headers.get("Accept", "")
+            if "text/html" in accept:
+                self.send_file("index.html")
+            else:
+                self.send_json(200, {"ok": True, "service": "SYBER Ludo server",
+                                     "rooms": len(ROOMS)})
+            return
+        if parts[0] in ("play", "web"):
+            sub = "/".join(parts[1:]) or "index.html"
+            self.send_file(sub)
+            return
+        if parts[0] in ("css", "js", "vendor", "index.html"):
+            self.send_file("/".join(parts))
             return
         if len(parts) == 2 and parts[0] == "rooms":
             room = get_room(parts[1])
