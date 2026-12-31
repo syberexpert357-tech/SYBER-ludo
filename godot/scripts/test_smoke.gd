@@ -100,7 +100,7 @@ func _init() -> void:
 	print("smoke: themes ok, current=", scene.theme_name)
 	scene.vibe_on = false
 	scene.vibe_toast("test line")
-	await create_timer(0.2).timeout
+	await process_frame
 	if scene.vibe_card != null and scene.vibe_card.visible:
 		failures.append("vibe toast shown while toggle off")
 	scene.vibe_on = true

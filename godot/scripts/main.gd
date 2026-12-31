@@ -768,6 +768,10 @@ func _build_vibe_card() -> void:
 
 func vibe_toast(msg: String) -> void:
 	if not vibe_on:
+		if vibe_tween and vibe_tween.is_valid():
+			vibe_tween.kill()
+		if vibe_card != null:
+			vibe_card.visible = false
 		return
 	if vibe_card == null:
 		_build_vibe_card()
