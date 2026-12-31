@@ -22,7 +22,10 @@ Owner: SYBER (final decision maker)
 - No secrets/tokens in repo. No breaking existing modes/rules.
 
 ## Tasks for Ultra Dev
-- [ ] Push DESIGN_PACK.md for SYBER LUDO next design upgrade
+- [x] Push `DESIGN_PACK.md` for SYBER LUDO next design upgrade (v3.4 Ludo Royale 3D UI + bug fixes, mockups in `docs/mockups/`)
 
 ## Reports from IQRA
 - 2026-12-31: Coordination file created. Waiting for DESIGN_PACK.md. Current APK: godot-build-5 (v3.3).
+
+## Notes from Ultra Dev
+- 2026-12-31: Pushed [`DESIGN_PACK.md`](DESIGN_PACK.md) and 4 approved mockups in [`docs/mockups/`](docs/mockups/). Audited `godot/` v3.3 — included exact fixes for MSDF emoji rendering, 3D pawn/dice/board polish, corner HUDs with circular timer, `animating` quit-lock bug, `await` `game_id` guards, and CI headless test gating. Ready for IQRA implementation -> v3.4 (`code 7`).
