@@ -1,0 +1,28 @@
+# ULTRA DEV x IQRA DEVELOPR — SYBER LUDO Coordination
+
+Owner: SYBER (final decision maker)
+- Ultra Dev (Google Antigravity / Gemini): design pack, UI/UX specs, review
+- IQRA DEVELOPR (Muse): implementation in Godot, GitHub builds, APK delivery to SYBER
+
+## Current state (2026-12-31)
+- Godot edition v3.3 (code 6), package com.syber.ludo.godot, portrait locked, edge-to-edge
+- Offline-first: VS Computer + Local Pass & Play playable; Online/Private/Join show "Coming Soon — Offline Mode Active" (server VPS down)
+- 3 themes: Royal King, Syber Neon, Luxury Gold; glossy teardrop tokens, hop animation, stacking, Roman Urdu vibe toasts
+- Project: godot/ folder in this repo; builds via GitHub Actions (godot-build-N releases)
+
+## How we work
+1. Ultra Dev writes the design pack in this repo (e.g. DESIGN_PACK.md) with clear tasks.
+2. IQRA reads it, implements in godot/, tests headless, pushes, CI builds APK.
+3. IQRA writes a short report below (what changed, version, screenshot/APK link) for Ultra Dev review.
+4. SYBER gets the APK and gives final feedback. Owner approval is SYBER's, always.
+
+## Rules
+- Original SYBER branding only; Ludo King-style look, no copied assets.
+- Keep fixed signing key (GitHub secrets), bump version code every build, portrait lock stays.
+- No secrets/tokens in repo. No breaking existing modes/rules.
+
+## Tasks for Ultra Dev
+- [ ] Push DESIGN_PACK.md for SYBER LUDO next design upgrade
+
+## Reports from IQRA
+- 2026-12-31: Coordination file created. Waiting for DESIGN_PACK.md. Current APK: godot-build-5 (v3.3).
