@@ -2,7 +2,7 @@
 
 A complete Ludo game built with the **Godot Engine 4.7.2** (GDScript),
 with a Ludo King-style feature set and original SYBER branding/art.
-Package `com.syber.ludo.godot`, version 3.2 (code 5) — installs alongside
+Package `com.syber.ludo.godot`, version 3.4 (code 7) — installs alongside
 the older native app, no signature conflict.
 
 ## Modes
@@ -27,7 +27,22 @@ the older native app, no signature conflict.
   token spots, star safe tiles, home-stretch arrows, 4-triangle centre.
 - Animated 3D-style dice in the active player's corner, capture particle
   bursts + screen shake, win confetti, button animations.
-- 3 heavy 3D UI themes — Royal King, Syber Neon, Luxury Gold (home pills or Settings), gradient + bokeh background, crown title emblem, 3D bevel buttons.
+- 3 themes — Royal King (sapphire/mahogany-gold, default), Luxury Gold
+  (dark obsidian-walnut-champagne), Syber Neon; shader background
+  (`assets/shaders/royal_bg.gdshader`: radial gradient + sunburst +
+  filigree) with golden bokeh, crown title emblem, 3D bevel buttons.
+- Home lobby: 2x2 glossy mode cards, Daily Bonus (+100 coins / 24h) and
+  Spin Wheel (daily free spin), 5-tab bottom dock.
+- Royal Shop (offline wallet): token skins (Classic Glossy, Crystal
+  Jewel, Royal Crown, Neon Cyber), board themes, dice skins (Ivory
+  Classic, Obsidian Gold, Neon Cube) — unlock/equip persisted, equipped
+  styles change pawn/dice rendering.
+- Gameplay: 4 corner player HUDs with circular golden countdown arc and
+  finished stars, tap-the-dice-tray rolling (no ROLL button), thick wood
+  frame with gold corner plates, beveled ivory tiles, recessed yard
+  pedestals, white stars on coloured start cells.
+- All UI icons are custom-drawn vector shapes (no colour-emoji glyphs,
+  which render badly under MSDF fonts on Android).
 - Friendly Vibe (Roman Urdu) toasts, toggleable in Settings.
 - Quick chat + emoji reactions with speech bubbles (AI replies offline;
   online chat stored on the server).
@@ -105,5 +120,7 @@ scripts/ludo_engine.gd         pure rules + AI
 scripts/test_engine.gd         headless rules test
 scripts/test_smoke.gd          headless gameplay smoke test
 assets/sounds/*.wav            synthesized SFX + music loop
+assets/shaders/royal_bg.gdshader  smooth royal background shader
+tools/generate_assets.py       CI asset generation (icon/sounds/textures)
 .github/workflows/             GitHub Actions Godot APK build
 ```
