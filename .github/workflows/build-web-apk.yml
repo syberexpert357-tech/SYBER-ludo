@@ -42,24 +42,34 @@ jobs:
             ls -lh "$RUNNER_TEMP/syberludo.keystore"
           fi
 
-      - name: Build offline Web 3D APK
+      - name: Run web & server verification checks
+        run: |
+          node --check web/js/*.js
+          python3 tools/test_server.py
+
+      - name: Build offline Web 3D Release APK
         working-directory: android-web
         env:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEYSTORE_ALIAS: syberludo
-        run: gradle assembleDebug --stacktrace
+        run: gradle assembleRelease --stacktrace
 
-      - name: Verify APK (offline assets, package, signer)
+      - name: Verify APK (offline assets, release flag, package, v1/v2/v3 signer)
         run: |
-          APK=android-web/app/build/outputs/apk/debug/app-debug.apk
+          APK=android-web/app/build/outputs/apk/release/app-release.apk
           ls -lh "$APK"
           echo "--- bundled offline web assets ---"
           unzip -l "$APK" | grep -E "assets/web/(index.html|css/ui.css|js/app.js|js/scene3d.js|vendor/three.module.min.js)"
           BUILD_TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
           echo "--- badging ---"
-          "$BUILD_TOOLS/aapt2" dump badging "$APK" | grep -E "^package:|^application-label:|^launchable-activity:|^uses-permission:" || true
+          BADGE=$("$BUILD_TOOLS/aapt2" dump badging "$APK")
+          echo "$BADGE" | grep -E "^package:|^application-label:|^launchable-activity:|^uses-permission:" || true
+          if echo "$BADGE" | grep -q "application-debuggable"; then
+            echo "ERROR: release APK unexpectedly marked debuggable!" >&2
+            exit 1
+          fi
           echo "--- signer ---"
-          "$BUILD_TOOLS/apksigner" verify --print-certs "$APK" | grep -E "SHA-256|Signer #1 certificate DN" || true
+          "$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK" | grep -E "Verifies|Verified using|SHA-256|Signer #1 certificate DN" || true
           cp "$APK" SYBER-Ludo-Web3D.apk
           sha256sum "$APK" SYBER-Ludo-Web3D.apk
 
@@ -68,7 +78,7 @@ jobs:
         with:
           name: SYBER-Ludo-Web3D-apk
           path: |
-            android-web/app/build/outputs/apk/debug/app-debug.apk
+            android-web/app/build/outputs/apk/release/app-release.apk
             SYBER-Ludo-Web3D.apk
 
       - name: Publish GitHub Release
@@ -77,9 +87,9 @@ jobs:
           tag_name: web3d-build-${{ github.run_number }}
           name: SYBER LUDO Web 3D APK (build ${{ github.run_number }})
           body: |
-            SYBER LUDO — True 3D Royale WebGL edition, installable Android APK.
+            SYBER LUDO — True 3D Royale WebGL edition, signed release Android APK.
             100% offline (no internet permission), fullscreen portrait, hardware-accelerated WebGL.
             Package: com.syber.ludo.web3d
           files: |
-            android-web/app/build/outputs/apk/debug/app-debug.apk
+            android-web/app/build/outputs/apk/release/app-release.apk
             SYBER-Ludo-Web3D.apk

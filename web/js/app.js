@@ -306,13 +306,19 @@ function openRulesModal() {
 
 function openOnlineModal() {
   audio.click();
+  const isOffline =
+    window.location.hostname === 'appassets.androidplatform.net' ||
+    window.location.hostname.endsWith('github.io') ||
+    window.location.protocol === 'file:';
   openModal(`
     <div class="modal-header">
       <h2 class="modal-title">🌐 Online Multiplayer</h2>
       <button class="close-x">✕</button>
     </div>
     <div style="font-size:13px;color:#dbeafe;line-height:1.45">
-      Quick Join or Room Code multiplayer connects to the Python <code>server.py</code> API on this host.
+      ${isOffline
+        ? 'You are running the <b>100% Offline 3D Edition</b>. Play <b>VS Computer</b> or <b>Pass N Play</b> anytime — Online Rooms require a hosted <code>server.py</code> backend.'
+        : 'Quick Join or Room Code multiplayer connects to the Python <code>server.py</code> API on this host.'}
     </div>
     <div class="input-row">
       <input id="inp-online-name" class="royal-input" value="${state.seatNames[0]}" placeholder="Your display name" maxlength="16" />
@@ -331,12 +337,17 @@ function openOnlineModal() {
   const getName = () => ($('inp-online-name').value || 'SYBER').trim();
 
   async function req(path, body) {
+    if (isOffline) {
+      throw new Error('Offline 3D APK — play VS Computer or Pass N Play!');
+    }
     const res = await fetch(`${base}${path}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
     });
-    const d = await res.json();
+    const raw = await res.text();
+    let d = {};
+    try { d = JSON.parse(raw); } catch { d = {}; }
     if (!res.ok) throw new Error(d.error || 'Server unavailable');
     return d;
   }
@@ -555,6 +566,18 @@ window.__SYBER_DEBUG__ = () => ({
   winner: engine.winner,
   tokens: engine.tokens.map((r) => [...r]),
 });
+
+window.__SYBER_ON_BACK__ = () => {
+  if (!$('modal-backdrop').classList.contains('hidden')) {
+    closeModal();
+    return true;
+  }
+  if (state.screen === 'game') {
+    $('btn-exit-game').click();
+    return true;
+  }
+  return false;
+};
 
 $('btn-vs-ai').onclick = () => openSetupModal('computer');
 $('btn-pass-play').onclick = () => openSetupModal('local');

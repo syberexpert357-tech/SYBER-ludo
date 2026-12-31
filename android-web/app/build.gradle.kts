@@ -28,8 +28,8 @@ android {
         applicationId = "com.syber.ludo.web3d"
         minSdk = 26
         targetSdk = 34
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "1.1"
     }
 
     signingConfigs {
@@ -39,6 +39,9 @@ android {
                 storePassword = keystorePassword
                 keyAlias = keystoreAlias
                 keyPassword = keystorePassword
+                enableV1Signing = true
+                enableV2Signing = true
+                enableV3Signing = true
             }
         }
     }
@@ -49,7 +52,7 @@ android {
         }
         release {
             isMinifyEnabled = false
-            signingConfigs.findByName("fixed")?.let { signingConfig = it }
+            signingConfig = signingConfigs.findByName("fixed") ?: signingConfigs.getByName("debug")
         }
     }
 

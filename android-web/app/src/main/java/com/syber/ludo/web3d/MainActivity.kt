@@ -71,7 +71,19 @@ class MainActivity : Activity() {
                 override fun shouldInterceptRequest(
                     view: WebView,
                     request: WebResourceRequest
-                ): WebResourceResponse? = assetLoader.shouldInterceptRequest(request.url)
+                ): WebResourceResponse? {
+                    val resp = assetLoader.shouldInterceptRequest(request.url) ?: return null
+                    val path = request.url.path?.lowercase() ?: ""
+                    when {
+                        path.endsWith(".js") || path.endsWith(".mjs") ->
+                            resp.mimeType = "application/javascript"
+                        path.endsWith(".css") -> resp.mimeType = "text/css"
+                        path.endsWith(".html") -> resp.mimeType = "text/html"
+                        path.endsWith(".json") -> resp.mimeType = "application/json"
+                        path.endsWith(".svg") -> resp.mimeType = "image/svg+xml"
+                    }
+                    return resp
+                }
 
                 override fun shouldOverrideUrlLoading(
                     view: WebView,
@@ -120,8 +132,18 @@ class MainActivity : Activity() {
 
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
-        if (::webView.isInitialized && webView.canGoBack()) {
-            webView.goBack()
+        if (::webView.isInitialized) {
+            webView.evaluateJavascript(
+                "(typeof window.__SYBER_ON_BACK__ === 'function' && window.__SYBER_ON_BACK__()) ? 'handled' : 'exit'"
+            ) { result ->
+                if (result != "\"handled\"") {
+                    if (webView.canGoBack()) {
+                        webView.goBack()
+                    } else {
+                        finish()
+                    }
+                }
+            }
         } else {
             @Suppress("DEPRECATION")
             super.onBackPressed()
